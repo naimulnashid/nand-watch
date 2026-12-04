@@ -44,8 +44,7 @@ public sealed class EventsPage(PageContext ctx) : IPage
         var d = _d!;
         var zone = TimeZoneInfo.Local;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Events",
-            "What Windows logged about the drives, copied from its System log every hour so it outlives the log's rollover and a reset. Counts only: no message text is kept."));
+        page.Children.Add(Parts.PageHead("Events", null));
         page.Children.Add(StoragePanel(d, zone));
         page.Children.Add(ShutdownPanel(d));
         return page;
@@ -60,14 +59,13 @@ public sealed class EventsPage(PageContext ctx) : IPage
 
     private Border StoragePanel(EventsData d, TimeZoneInfo zone)
     {
-        const string subtitle = "Warnings and errors from the disk, controller and file-system drivers, by the disk each names. Disk numbers are Windows': a disk that is not one of the drives above was removable, or is no longer attached.";
         if (d.Storage.Count == 0)
-            return Ui.Panel("Storage errors and warnings", subtitle, null, Parts.Note("None kept: Windows has logged no storage warning or error for as far back as its log reached."));
+            return Ui.Panel("Storage errors and warnings", null, null, Parts.Note("None kept: Windows has logged no storage warning or error for as far back as its log reached."));
         var body = new StackPanel { Spacing = 22 };
         foreach (var disk in d.Storage.GroupBy(g => g.Disk))
         {
             var block = new StackPanel { Spacing = 8 };
-            var head = Ui.Text(DiskName(d, disk.Key), 16, 600);
+            var head = Ui.Text(DiskName(d, disk.Key), TextStyle.Body, 600);
             block.Children.Add(head);
             if (disk.Key is { } n && !d.Disks.ContainsKey(n))
                 block.Children.Add(Parts.Note("Not one of the drives this app reads: removable, or no longer attached."));
@@ -84,28 +82,33 @@ public sealed class EventsPage(PageContext ctx) : IPage
             block.Children.Add(table.Build());
             body.Children.Add(block);
         }
-        return Ui.Panel("Storage errors and warnings", subtitle, null, body);
+        return Ui.Panel("Storage errors and warnings", null, null, body);
     }
 
     private Border ShutdownPanel(EventsData d)
     {
-        const string subtitle = "By the day each was seen, which is the next start. Windows: it did not shut down cleanly (Kernel-Power 41, or EventLog 6008). A drive: it lost power without being told first, from its own Unsafe Shutdowns counter. A drive's count with no Windows record often means power was cut while Windows slept or hibernated.";
         if (d.Shutdowns.Count == 0)
-            return Ui.Panel("Unsafe shutdowns", subtitle, null, Parts.Note("None recorded since the history began."));
+            return Ui.Panel("Unsafe shutdowns", null, null, Parts.Note("None recorded since the history began."));
         // A column per drive whose counter is read (its health log); others have none.
         var counted = d.Drives.Where(x => d.Shutdowns.Any(s => s.Drives.ContainsKey(x.Id))).ToList();
-        var columns = new List<Column> { new("Day"), new("Windows") };
-        columns.AddRange(counted.Select(x => new Column(x.Title)));
+        // What each column counts is in its header's tooltip, not in a paragraph over the table.
+        var columns = new List<Column>
+        {
+            new("Day", ("Day", "The day each was seen, which is the next start.")),
+            new("Windows", ("Windows", "Windows did not shut down cleanly: Kernel-Power 41 or EventLog 6008.")),
+        };
+        columns.AddRange(counted.Select(x => new Column(x.Title, (x.Title,
+            "The drive lost power without being told first, from its own Unsafe Shutdowns counter. A count with no Windows record often means power was cut while Windows slept or hibernated."))));
         var table = new DataTable(columns);
         _shutdownPage = Pages.Clamp(_shutdownPage, Pages.Count(d.Shutdowns.Count));
         foreach (var day in d.Shutdowns.Skip((_shutdownPage - 1) * Pages.PageSize).Take(Pages.PageSize))
         {
             var cells = new List<UIElement?>
             {
-                Parts.MonoCell(Format.DayLong(day.Date)),
-                DataTable.Cell(day.Windows > 0 ? Format.Count(day.Windows) : "–", day.Windows > 0 ? null : Palette.TextFaintBrush),
+                Parts.MonoCell(Format.Date(day.Date)),
+                DataTable.Cell(day.Windows > 0 ? Format.Count(day.Windows) : "–", day.Windows > 0 ? null : OnyxTheme.TextFaintBrush),
             };
-            cells.AddRange(counted.Select(x => (UIElement?)DataTable.Cell(day.Drives.TryGetValue(x.Id, out var n) ? "+" + Format.Count(n) : "–", day.Drives.ContainsKey(x.Id) ? null : Palette.TextFaintBrush)));
+            cells.AddRange(counted.Select(x => (UIElement?)DataTable.Cell(day.Drives.TryGetValue(x.Id, out var n) ? "+" + Format.Count(n) : "–", day.Drives.ContainsKey(x.Id) ? null : OnyxTheme.TextFaintBrush)));
             table.AddRow(cells);
         }
         // Newest first, so the pager's ends read Newest and Oldest.
@@ -118,6 +121,6 @@ public sealed class EventsPage(PageContext ctx) : IPage
         var body = new StackPanel();
         body.Children.Add(table.BuildAbovePager());
         body.Children.Add(pager);
-        return Ui.Panel("Unsafe shutdowns", subtitle, null, body);
+        return Ui.Panel("Unsafe shutdowns", null, null, body);
     }
 }

@@ -22,11 +22,11 @@
      already set. Never on the system drive: a Windows reset would erase it.
      When -DataDir is on the system drive or a drive this PC lacks, nothing
      is set and the app asks for a folder when it first opens.
-  4. Registers the hourly task (tools\Register-Tasks.ps1) and runs one
+  4. Registers the hourly task (scripts\Register-Tasks.ps1) and runs one
      collection now.
   5. Only with -RstReader: publishes the elevated RST reader and, behind ONE
      UAC prompt, installs it under %ProgramFiles%\NAND Watch with its daily
-     task (tools\Register-RstReader.ps1). It reads the health log of a drive
+     task (scripts\Register-RstReader.ps1). It reads the health log of a drive
      Intel RST will not pass on to a standard user. Check it first: run the
      published reader once from an elevated terminal and compare
      `nandwatch rst-show` with HWiNFO64 (see the README).
@@ -38,13 +38,13 @@
   Keep this file pure ASCII, in Windows PowerShell 5.1 syntax.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Install.ps1    # inside an extracted release zip
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -RstReader
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -RstReader
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 #>
 param(
   [string]$DataDir = 'D:\PersistentData\nand-watch',
@@ -81,7 +81,7 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 }
 
 # ---- 1. Publish and copy ------------------------------------------------------
-# A release zip (tools\Package-Release.ps1) is this script and its helpers
+# A release zip (scripts\Package-Release.ps1) is this script and its helpers
 # beside app\, cli\ and rst\, the published builds. Anywhere else this is a
 # clone, and it builds.
 $packaged = Test-Path (Join-Path $PSScriptRoot 'app\NandWatch.exe')

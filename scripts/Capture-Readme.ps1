@@ -22,7 +22,7 @@
   Run it with Windows PowerShell 5.1. Keep this file pure ASCII.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Capture-Readme.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Capture-Readme.ps1
 #>
 param([int]$Width = 1440)
 $ErrorActionPreference = 'Stop'

@@ -7,7 +7,7 @@ using NandWatch.Core.View;
 using Windows.Foundation;
 using Color = global::Windows.UI.Color;
 
-namespace NandWatch.App.Charts;
+namespace NandWatch.App.Charting;
 
 /// <summary>One line: its name and colour, and its points cut into runs where readings stopped.</summary>
 public sealed record LineSeries(string Name, Color Color, IReadOnlyList<List<TimePoint>> Runs, bool Fill = false);
@@ -26,7 +26,7 @@ public sealed record Projected(TimePoint From, TimePoint To, Brush Brush);
 /// </summary>
 public sealed class TimeLineChart : ChartSurface
 {
-    private const double Top = 10, Right = 10, Bottom = 4, Left = 4, YAxisWidth = 64, XAxisHeight = 28;
+    private const double Top = 10, Right = 10, Bottom = 4, Left = 4;
 
     private readonly IReadOnlyList<LineSeries> _series;
     private readonly IReadOnlyList<Reference> _references;
@@ -62,13 +62,13 @@ public sealed class TimeLineChart : ChartSurface
 
     protected override void Draw(bool animate)
     {
-        _plotLeft = Left + YAxisWidth;
+        _plotLeft = Left + ChartKit.YAxisWidth;
         _plotRight = W - Right;
-        _plotBottom = H - Bottom - XAxisHeight;
-        _top = Axes.YGrid(Canvas, _yMax, _plotLeft, _plotRight, Top, _plotBottom, _tick);
-        Axes.TimeLabels(Canvas, _start, _end, X, _plotBottom + 6 + 11, W);
+        _plotBottom = H - Bottom - ChartKit.XAxisHeight;
+        _top = ChartKit.YGrid(Plot, _yMax, _tick, _plotLeft, _plotRight, Top, _plotBottom);
+        Axes.TimeLabels(Plot, _start, _end, X, _plotBottom + ChartKit.XAxisHeight / 2 + 2, W);
 
-        foreach (var r in _references) Axes.Reference(Canvas, Y(r.Value), _plotLeft, _plotRight, r.Label, r.Brush);
+        foreach (var r in _references) Axes.Reference(Plot, Y(r.Value), _plotLeft, _plotRight, r.Label, r.Brush);
 
         var layer = new Microsoft.UI.Xaml.Controls.Canvas();
         foreach (var s in _series)
@@ -97,8 +97,8 @@ public sealed class TimeLineChart : ChartSurface
                             EndPoint = new Point(0, 1),
                             GradientStops =
                             {
-                                new GradientStop { Color = Palette.WithAlpha(s.Color, 0.45), Offset = 0 },
-                                new GradientStop { Color = Palette.WithAlpha(s.Color, 0.03), Offset = 1 },
+                                new GradientStop { Color = OnyxTheme.WithAlpha(s.Color, 0.5), Offset = 0 },
+                                new GradientStop { Color = OnyxTheme.WithAlpha(s.Color, 0.02), Offset = 1 },
                             },
                         },
                     });
@@ -118,18 +118,18 @@ public sealed class TimeLineChart : ChartSurface
                 X1 = X(p.From.At), Y1 = Y(p.From.Value), X2 = X(p.To.At), Y2 = Y(p.To.Value),
                 Stroke = p.Brush, StrokeThickness = 2, StrokeDashArray = [4, 3],
             });
-        Canvas.Children.Add(layer);
-        if (animate) Axes.RevealLeft(layer, W);
+        Plot.Children.Add(layer);
+        if (animate) ChartKit.RevealLeft(layer, W);
 
-        _cursor = new Line { Stroke = Palette.ChartCursorBrush, StrokeThickness = 1, StrokeDashArray = [4, 4], Visibility = Visibility.Collapsed, Y1 = Top, Y2 = _plotBottom };
-        Canvas.Children.Add(_cursor);
+        _cursor = new Line { Stroke = OnyxTheme.AccentBrush, StrokeThickness = 1, StrokeDashArray = [4, 4], Visibility = Visibility.Collapsed, Y1 = Top, Y2 = _plotBottom };
+        Plot.Children.Add(_cursor);
         _dots.Clear();
         foreach (var s in _series)
         {
             var dot = Axes.Dot(new Point(0, 0), 5, new SolidColorBrush(s.Color));
             dot.Visibility = Visibility.Collapsed;
             _dots.Add(dot);
-            Canvas.Children.Add(dot);
+            Plot.Children.Add(dot);
         }
     }
 
@@ -155,9 +155,10 @@ public sealed class TimeLineChart : ChartSurface
         var x = X(anchor.At);
         _cursor.X1 = _cursor.X2 = x;
         _cursor.Visibility = Visibility.Visible;
-        var body = ChartTooltip.Stack();
         var local = TimeZoneInfo.ConvertTime(anchor.At, TimeZoneInfo.Local);
-        body.Children.Add(ChartTooltip.Title(_daily ? Format.DayLong(DateOnly.FromDateTime(local.DateTime)) : Format.Moment(anchor.At, TimeZoneInfo.Local)));
+        var title = _daily ? Format.DayLong(DateOnly.FromDateTime(local.DateTime)) : Format.Moment(anchor.At, TimeZoneInfo.Local);
+        string? figure = null;
+        var rows = new List<TooltipRow>();
         for (var i = 0; i < _series.Count; i++)
         {
             var p = nearest[i];
@@ -166,11 +167,10 @@ public sealed class TimeLineChart : ChartSurface
             if (!close) continue;
             Microsoft.UI.Xaml.Controls.Canvas.SetLeft(_dots[i], X(p!.At) - 5);
             Microsoft.UI.Xaml.Controls.Canvas.SetTop(_dots[i], Y(p.Value) - 5);
-            body.Children.Add(_series.Count == 1
-                ? ChartTooltip.Big(_value(p.Value), new SolidColorBrush(_series[i].Color))
-                : ChartTooltip.Row(_series[i].Color, _series[i].Name, _value(p.Value)));
+            if (_series.Count == 1) figure = _value(p.Value);
+            else rows.Add(new TooltipRow(_series[i].Name, _value(p.Value), Swatch: _series[i].Color));
         }
-        Tooltip.Show(body, at);
+        Tooltip.Show(at, title, figure, rows: rows.Count > 0 ? rows : null);
     }
 
     protected override void ClearHover()

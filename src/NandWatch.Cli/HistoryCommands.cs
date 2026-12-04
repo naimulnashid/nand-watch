@@ -39,7 +39,7 @@ internal static class HistoryCommands
 
     public static int Alerts(string[] args)
     {
-        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run tools\\Install.ps1, or set {AppPaths.DataDirVariable}.");
+        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}.");
         var path = AppPaths.DatabasePath(dataDir);
         if (!File.Exists(path)) throw new InvalidOperationException($"No history yet at {path}. Run: nandwatch collect");
         var count = Program.Arg(args, "count") is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 20;
@@ -96,7 +96,7 @@ internal static class HistoryCommands
 
     public static int Stats(string[] args)
     {
-        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run tools\\Install.ps1, or set {AppPaths.DataDirVariable}.");
+        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}.");
         var path = AppPaths.DatabasePath(dataDir);
         if (!File.Exists(path)) throw new InvalidOperationException($"No history yet at {path}. Run: nandwatch collect");
         var days = Program.Arg(args, "days") is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 14;

@@ -28,10 +28,10 @@ public static class Shell
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = Ui.Paragraph(message, 14.5, Palette.TextMutedBrush),
+            Content = Ui.Paragraph(message, OnyxTheme.TextDimBrush),
             CloseButtonText = "OK",
             XamlRoot = window.Content.XamlRoot,
-            RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark,
+            RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
         };
         await dialog.ShowAsync();
     }
@@ -42,7 +42,7 @@ public static class Shell
         var sync = Ui.Button("Read the drives now", primary: true);
         sync.Click += async (_, _) => await ctx.SyncNow();
         return Parts.Empty("No readings yet",
-            "The hourly task reads every drive into this folder. Reading now records the first one. If nothing appears, the task may not be registered: run tools\\Install.ps1 once.",
+            "The hourly task reads every drive into this folder. Reading now records the first one. If nothing appears, the task may not be registered: run scripts\\Install.ps1 once.",
             sync);
     }
 
@@ -54,13 +54,13 @@ public static class Shell
     public static UIElement Setup(PageContext ctx, Action chosen)
     {
         var stack = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(16, 56, 16, 56), Spacing = 14 };
-        stack.Children.Add(Ui.Text("Where should the history live?", 35, 600, spacing: -0.02, wrap: true));
+        stack.Children.Add(Ui.Text("Where should the history live?", TextStyle.H1, 600, spacing: -0.02, wrap: true));
         stack.Children.Add(Ui.Paragraph(
             "Your drives keep their own lifetime totals, but not how they got there. This app keeps that history, in a folder that must not be on the drive Windows is installed on. Point it at the same folder after a reset and the whole history is back.",
-            15.5, Palette.TextMutedBrush));
+            OnyxTheme.TextDimBrush));
 
         var drive = Path.GetPathRoot(AppPaths.DefaultDataDir)!;
-        var box = new TextBox { Text = Directory.Exists(drive) ? AppPaths.DefaultDataDir : "", FontFamily = Fonts.Sans, FontSize = 15, PlaceholderText = AppPaths.DefaultDataDir };
+        var box = new TextBox { Text = Directory.Exists(drive) ? AppPaths.DefaultDataDir : "", FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), PlaceholderText = AppPaths.DefaultDataDir };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Data folder");
         var browse = Ui.Button("Browse…");
         var row = new Grid { ColumnSpacing = 10 };
@@ -71,13 +71,13 @@ public static class Shell
         row.Children.Add(browse);
         stack.Children.Add(row);
 
-        var systemDrive = new CheckBox { Content = Ui.Text("Keep it on the system drive anyway. I understand a Windows reset will erase it.", 14.5, 400, Palette.WarnBrush, wrap: true), Visibility = Visibility.Collapsed };
+        var systemDrive = new CheckBox { Content = Ui.Text("Keep it on the system drive anyway. I understand a Windows reset will erase it.", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true), Visibility = Visibility.Collapsed };
         stack.Children.Add(systemDrive);
-        var error = Ui.Text("", 14, 500, Palette.WarnBrush, wrap: true);
+        var error = Ui.Text("", TextStyle.Small, 500, OnyxTheme.DangerBrush, wrap: true);
         stack.Children.Add(error);
         var go = Ui.Button("Use this folder", primary: true);
         stack.Children.Add(go);
-        stack.Children.Add(Ui.Paragraph("An existing history in the folder is used as it is. Restore from its nand-watch.db, which is always one complete file.", 13.5, Palette.TextFaintBrush));
+        stack.Children.Add(Ui.Paragraph("An existing history in the folder is used as it is. Restore from its nand-watch.db, which is always one complete file.", OnyxTheme.TextFaintBrush));
 
         void Check()
         {

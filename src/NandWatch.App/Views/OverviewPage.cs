@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using NandWatch.App.Charts;
+using NandWatch.App.Charting;
 using NandWatch.App.Theme;
 using NandWatch.Core.Data;
 using NandWatch.Core.Query;
@@ -135,7 +135,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             var used = life.UsedByWritesPercent;
             body.Children.Add(Parts.Grid(220,
                 Parts.FigureCard("Life used by writes",
-                    used is { } u ? Parts.NumberValue((double)u, v => v.ToString("N1"), "%", Palette.AccentBrightBrush) : Parts.TextValue("No rating"),
+                    used is { } u ? Parts.NumberValue((double)u, v => v.ToString("N1"), "%", OnyxTheme.AccentBrightBrush) : Parts.TextValue("No rating"),
                     used is null ? $"{Format.BytesText((double)life.WrittenTb * 1e12)} written; no endurance rating is known for this model"
                                  : $"{Format.BytesText((double)life.WrittenTb * 1e12)} of {Format.Tbw(life.RatedTbw!.Value)} written", delay),
                 Parts.FigureCard("The drive's own estimate",
@@ -143,7 +143,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                     "Its Percentage Used: whole steps, and it can pass 100", delay + 40),
                 Parts.FigureCard("Spare blocks",
                     Parts.NumberValue(latest.AvailableSpare ?? 0, v => Math.Round(v).ToString("N0"), "%",
-                        latest.AvailableSpare <= latest.SpareThreshold ? Palette.WarnBrush : null),
+                        latest.AvailableSpare <= latest.SpareThreshold ? OnyxTheme.DangerBrush : null),
                     $"The drive warns at {latest.SpareThreshold}%", delay + 80),
                 TemperatureCard(latest, delay + 120)));
 
@@ -153,7 +153,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                     latest.PowerCycles is { } cycles ? $"Over {Format.Count(cycles)} power cycles" : null, delay + 200),
                 Parts.FigureCard("Unsafe shutdowns", Parts.CountValue(latest.UnsafeShutdowns ?? 0),
                     "Power lost without a clean shutdown, over the drive's life", delay + 240),
-                Parts.FigureCard("Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? Palette.WarnBrush : null),
+                Parts.FigureCard("Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? OnyxTheme.DangerBrush : null),
                     latest.MediaErrors > 0 ? "Data the drive could not read back. Back up now." : "Data the drive could not read back", delay + 280)));
         }
         else
@@ -162,11 +162,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                 ? "No health log has been read from this drive yet. Temperature, free space and its error log are recorded every hour."
                 : _rstInstalled
                     ? "Intel RST does not pass this drive's health log on to a standard account. The RST reader is installed and reads it once a day; its first read has not landed yet (Read now fetches it). Temperature, free space and the error log are recorded every hour."
-                    : "Intel RST does not pass this drive's health log on to a standard account, so its wear, data written and spare are not recorded yet. Temperature, free space and the error log are recorded every hour. tools\\Install.ps1 -RstReader adds a daily read through Intel RST (one administrator approval)."));
+                    : "Intel RST does not pass this drive's health log on to a standard account, so its wear, data written and spare are not recorded yet. Temperature, free space and the error log are recorded every hour. scripts\\Install.ps1 -RstReader adds a daily read through Intel RST (one administrator approval)."));
             body.Children.Add(Parts.Grid(220,
                 TemperatureCard(latest, delay),
                 Parts.FigureCard("Error log",
-                    d.ErrorLog is { Value: > 0 } log ? Parts.CountValue(log.Value, null, size: 32) : Parts.TextValue("Empty"),
+                    d.ErrorLog is { Value: > 0 } log ? Parts.CountValue(log.Value) : Parts.TextValue("Empty"),
                     d.ErrorLog is { Value: > 0 } l2 ? $"The newest entry's number, unchanged since {Format.When(l2.Since, _now, TimeZoneInfo.Local)}. Rejected requests from software add to it; it is not wear." : null,
                     delay + 40)));
         }
@@ -190,7 +190,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var hot = latest?.SensorTemperatureC is { } t && latest.WarningTemperatureC is { } w && t >= w;
         return Parts.FigureCard("Temperature",
-            latest?.SensorTemperatureC is { } c ? Parts.NumberValue(c, v => Math.Round(v).ToString("N0"), "°C", hot ? Palette.CautionBrush : null) : Parts.TextValue("Not reported"),
+            latest?.SensorTemperatureC is { } c ? Parts.NumberValue(c, v => Math.Round(v).ToString("N0"), "°C", hot ? OnyxTheme.WarningBrush : null) : Parts.TextValue("Not reported"),
             latest?.WarningTemperatureC is { } warn ? $"The drive warns at {warn} °C" : null, delay);
     }
 
@@ -222,19 +222,21 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var free = v.TotalBytes > 0 ? (double)v.FreeBytes / v.TotalBytes : 0;
         // The ring is how full the volume is: more ink is more used. Amber below 10% free, whatever the size.
         var centre = new StackPanel { Spacing = 0 };
-        var percent = Ui.Text(Format.Percent(free * 100), 26, 650, free < 0.1 ? Palette.CautionBrush : Palette.TextBrush, -0.03, numeric: true);
+        var percent = Ui.Text(Format.Percent(free * 100), TextStyle.Stat, 650, free < 0.1 ? OnyxTheme.WarningBrush : OnyxTheme.TextBrush, -0.035, numeric: true);
+        // The stat style, shrunk to fit the hole, as Onyx's donut does: never larger than the style.
+        percent.FontSize = Math.Min(OnyxText.Size(TextStyle.Stat), UsageRing.DefaultSize * 0.2);
         percent.HorizontalAlignment = HorizontalAlignment.Center;
-        var word = Ui.Text("free", 13, 500, Palette.TextMutedBrush);
+        var word = Ui.Text("free", TextStyle.Caption, 500, OnyxTheme.TextDimBrush);
         word.HorizontalAlignment = HorizontalAlignment.Center;
         centre.Children.Add(percent);
         centre.Children.Add(word);
         var low = free < 0.1;
-        var ring = new DonutChart(1 - free, low ? Palette.CautionBrush : Palette.AccentBrush, low ? Palette.CautionDimBrush : Palette.AccentDimBrush, centre);
+        var ring = new UsageRing(1 - free, low ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrush, low ? OnyxTheme.WarningDimBrush : OnyxTheme.AccentDimBrush, centre);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
-        text.Children.Add(Ui.Text(v.Letter, 26, 650, spacing: -0.02));
-        text.Children.Add(Ui.Text(drive, 15, 500, Palette.TextMutedBrush, wrap: true));
-        var bytes = Ui.Text($"{Format.BytesText(v.FreeBytes)} free of {Format.BytesText(v.TotalBytes)}", 15, 400, Palette.TextMutedBrush, numeric: true);
+        text.Children.Add(Ui.Text(v.Letter, TextStyle.H2, 650, spacing: -0.02));
+        text.Children.Add(Ui.Text(drive, TextStyle.Small, 500, OnyxTheme.TextDimBrush, wrap: true));
+        var bytes = Ui.Text($"{Format.BytesText(v.FreeBytes)} free of {Format.BytesText(v.TotalBytes)}", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
         bytes.Margin = new Thickness(0, 6, 0, 0);
         text.Children.Add(bytes);
 

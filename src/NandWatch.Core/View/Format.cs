@@ -62,13 +62,13 @@ public static class Format
 
     public static string Date(DateOnly d) => d.ToString("yyyy-MM-dd", En);
 
-    /// <summary>A chart axis's day: "Oct 24".</summary>
-    public static string DayShort(DateOnly d) => d.ToString("MMM d", En);
+    /// <summary>A chart axis's day: "24 Oct". Worded, as every axis and tooltip date is.</summary>
+    public static string DayShort(DateOnly d) => d.ToString("d MMM", En);
 
-    /// <summary>A tooltip's day: "Sat 2026-10-24".</summary>
-    public static string DayLong(DateOnly d) => d.ToString("ddd yyyy-MM-dd", En);
+    /// <summary>A tooltip's or a heading's day: "Saturday, 24 October 2026".</summary>
+    public static string DayLong(DateOnly d) => d.ToString("dddd, d MMMM yyyy", En);
 
-    /// <summary>A moment in a tooltip: "Sat 2026-10-24 14:07", local.</summary>
+    /// <summary>A moment in a tooltip: "Saturday, 24 October 2026, 14:07", local.</summary>
     public static string Moment(DateTimeOffset at, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(at, zone).ToString("ddd yyyy-MM-dd HH:mm", En);
+        TimeZoneInfo.ConvertTime(at, zone).ToString("dddd, d MMMM yyyy, HH:mm", En);
 }

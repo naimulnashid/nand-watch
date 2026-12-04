@@ -53,10 +53,10 @@ public sealed class DataTable
         {
             var column = _columns[i];
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = column.IsLeft(i) ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            var caps = Ui.Caps(column.Header, 12.5, 0.08, column.SortMark is not null ? Palette.AccentBrightBrush : null);
+            var caps = Ui.Caps(column.Header, column.SortMark is not null ? OnyxTheme.AccentBrightBrush : null);
             caps.IsTextSelectionEnabled = false;
             head.Children.Add(caps);
-            if (column.SortMark is { } mark) head.Children.Add(Ui.Text(mark, 12.5, 600, Palette.AccentBrightBrush, selectable: false));
+            if (column.SortMark is { } mark) head.Children.Add(Ui.Text(mark, TextStyle.Label, 600, OnyxTheme.AccentBrightBrush, selectable: false));
             if (column.Tip is { } tip) head.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
             UIElement headContent = head;
             if (column.OnSort is { } sort)
@@ -68,14 +68,14 @@ public sealed class DataTable
                     Padding = new Thickness(0),
                     MinWidth = 0,
                     MinHeight = 0,
-                    Background = Palette.TransparentBrush,
+                    Background = OnyxTheme.TransparentBrush,
                     BorderThickness = new Thickness(0),
                     HorizontalAlignment = head.HorizontalAlignment,
                 };
-                button.Resources["ButtonBackgroundPointerOver"] = Palette.TransparentBrush;
-                button.Resources["ButtonBackgroundPressed"] = Palette.TransparentBrush;
-                button.PointerEntered += (_, _) => caps.Foreground = Palette.TextBrush;
-                button.PointerExited += (_, _) => caps.Foreground = column.SortMark is not null ? Palette.AccentBrightBrush : Palette.TextFaintBrush;
+                button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
+                button.Resources["ButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
+                button.PointerEntered += (_, _) => caps.Foreground = OnyxTheme.TextBrush;
+                button.PointerExited += (_, _) => caps.Foreground = column.SortMark is not null ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextFaintBrush;
                 button.Click += (_, _) => sort();
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Sort by {column.Header}");
                 headContent = button;
@@ -83,7 +83,7 @@ public sealed class DataTable
             var cell = new Border
             {
                 Padding = new Thickness(14, 11, 14, 11),
-                BorderBrush = Palette.BorderBrush,
+                BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Child = headContent,
             };
@@ -95,8 +95,9 @@ public sealed class DataTable
     }
 
     /// <summary>A plain text cell.</summary>
-    public static TextBlock Cell(string text, Brush? brush = null, int weight = 400, bool numeric = true, double size = 15.5) =>
-        Ui.Text(text, size, weight, brush ?? Palette.TextBrush, numeric: numeric);
+    /// <summary>A plain text cell, in the body style as every table cell is.</summary>
+    public static TextBlock Cell(string text, Brush? brush = null, int weight = 400, bool numeric = true) =>
+        Ui.Text(text, TextStyle.Body, weight, brush ?? OnyxTheme.TextBrush, numeric: numeric);
 
     public void AddRow(IReadOnlyList<UIElement?> cells, bool separatorAbove = false)
     {
@@ -106,17 +107,17 @@ public sealed class DataTable
         // The hover wash spans the row, behind its cells.
         var wash = new Border
         {
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.RowBorderBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, separatorAbove ? 1 : 0, 0, 1),
         };
-        if (separatorAbove) wash.BorderBrush = Palette.BorderBrightBrush;
+        if (separatorAbove) wash.BorderBrush = OnyxTheme.BorderStrongBrush;
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
         _lastWash = wash;
-        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = Palette.SurfaceHoverBrush;
-        void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = Palette.TransparentBrush;
+        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.SurfaceHoverBrush;
+        void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.TransparentBrush;
         wash.PointerEntered += Lit;
         wash.PointerExited += Unlit;
 

@@ -16,7 +16,7 @@ public static class CountUp
     public static TextBlock Apply(TextBlock block, double value, Func<double, string> format, int durationMs = 850)
     {
         block.Text = format(value);
-        if (!Motion.Enabled || value == 0) return block;
+        if (!OnyxMotion.Enabled || value == 0) return block;
 
         var clock = Stopwatch.StartNew();
         block.Text = format(0);

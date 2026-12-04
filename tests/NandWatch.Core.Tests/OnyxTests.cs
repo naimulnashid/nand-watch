@@ -1,14 +1,19 @@
+using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
-using NandWatch.Core.View;
+using System.Text.RegularExpressions;
+using NandWatch.App.Theme;
 
 namespace NandWatch.Core.Tests;
 
 /// <summary>
-/// The app's colours are Onyx's, exactly. Onyx/tokens.resolved.json is a copy
-/// of the Onyx repo's dist/tokens.resolved.json (taken at its commit b4b83d4,
-/// 2026-11-16); replace it to take a newer Onyx, and this says what moved.
+/// The app's colours are Onyx's, exactly. The app paints only from
+/// <c>OnyxPalette.cs</c>, copied from Onyx's <c>dist/windows/</c> and compiled
+/// here too; Onyx/tokens.resolved.json is a copy of Onyx's
+/// <c>dist/tokens.resolved.json</c> from the same commit. Take a newer Onyx
+/// by copying both, and this says whether the two still agree.
 /// </summary>
-public class OnyxTests
+public partial class OnyxTests
 {
     private static JsonElement Themes()
     {
@@ -16,28 +21,44 @@ public class OnyxTests
         return JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("themes");
     }
 
+    /// <summary>"#2f80ed", "#ffffff00" or "rgba(47, 128, 237, 0.16)" to ARGB.</summary>
+    internal static (byte A, byte R, byte G, byte B) Argb(string value)
+    {
+        if (value.StartsWith('#'))
+        {
+            var hex = value[1..];
+            var v = uint.Parse(hex[..6], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            var a = hex.Length == 8 ? byte.Parse(hex[6..], NumberStyles.HexNumber, CultureInfo.InvariantCulture) : (byte)255;
+            return (a, (byte)(v >> 16), (byte)(v >> 8), (byte)v);
+        }
+        var parts = Rgba().Match(value).Groups;
+        double P(int i) => double.Parse(parts[i].Value, CultureInfo.InvariantCulture);
+        return ((byte)Math.Round(P(4) * 255), (byte)P(1), (byte)P(2), (byte)P(3));
+    }
+
+    [GeneratedRegex(@"rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)")]
+    private static partial Regex Rgba();
+
+    /// <summary>A palette field's token: <c>AccentBlueBright</c> is <c>accent-blue-bright</c>, <c>Series1</c> is <c>series-1</c>.</summary>
+    private static string TokenOf(string field) =>
+        Regex.Replace(field, @"(?<=[a-z0-9])(?=[A-Z])|(?<=[a-z])(?=[0-9])", "-").ToLowerInvariant();
+
     [Theory]
     [InlineData("dark")]
     [InlineData("light")]
-    public void Every_token_matches_Onyx(string theme)
+    public void Every_colour_the_app_paints_matches_Onyx(string theme)
     {
         var onyx = Themes().GetProperty(theme);
-        var ours = theme == "dark" ? Onyx.Dark : Onyx.Light;
-        Assert.All(ours, t => Assert.Equal(onyx.GetProperty(t.Key).GetString(), t.Value));
-    }
-
-    [Fact]
-    public void Both_themes_define_the_same_tokens()
-    {
-        Assert.Equal(Onyx.Dark.Keys.Order(), Onyx.Light.Keys.Order());
-    }
-
-    [Fact]
-    public void Colours_parse_from_hex_and_rgba()
-    {
-        Assert.Equal(((byte)255, (byte)0x2f, (byte)0x80, (byte)0xed), Onyx.Argb("#2f80ed"));
-        Assert.Equal(((byte)41, (byte)47, (byte)128, (byte)237), Onyx.Argb("rgba(47, 128, 237, 0.16)"));
-        Assert.Equal(((byte)0, (byte)255, (byte)255, (byte)255), Onyx.Argb("#ffffff00"));
-        Assert.All(Onyx.Dark.Values.Concat(Onyx.Light.Values), v => Onyx.Argb(v));
+        var palette = OnyxPalette.For(theme == "dark", OnyxAccent.Blue);
+        var fields = typeof(OnyxPalette).GetFields(BindingFlags.Public | BindingFlags.Instance)
+            .Where(f => f.FieldType == typeof(System.Drawing.Color)).ToList();
+        Assert.True(fields.Count > 60);
+        Assert.All(fields, f =>
+        {
+            var token = TokenOf(f.Name);
+            Assert.True(onyx.TryGetProperty(token, out var value), $"{token} is not an Onyx token");
+            var c = (System.Drawing.Color)f.GetValue(palette)!;
+            Assert.Equal(Argb(value.GetString()!), (c.A, c.R, c.G, c.B));
+        });
     }
 }

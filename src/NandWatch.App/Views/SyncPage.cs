@@ -75,10 +75,10 @@ public sealed class SyncPage(PageContext ctx) : IPage
         // The task is what collects; without it the history stops at the last time the app was open.
         if (d.Task is { Exists: false })
             page.Children.Add(Spaced(Parts.Alert("The hourly task is not registered",
-                $"Nothing is collected unless the app is open. Run tools\\Install.ps1 again to register \"{CollectorTask.Name}\".")));
+                $"Nothing is collected unless the app is open. Run scripts\\Install.ps1 again to register \"{CollectorTask.Name}\".")));
         else if (d.Task is { Enabled: false })
             page.Children.Add(Spaced(Parts.Alert("The hourly task is disabled",
-                $"Nothing is collected unless the app is open. Enable \"{CollectorTask.Name}\" in Task Scheduler, or run tools\\Install.ps1 again.")));
+                $"Nothing is collected unless the app is open. Enable \"{CollectorTask.Name}\" in Task Scheduler, or run scripts\\Install.ps1 again.")));
 
         // On schedule within 75 minutes of the last good run; late up to six
         // hours (a laptop asleep); stalled past that while the PC is in use.
@@ -101,21 +101,18 @@ public sealed class SyncPage(PageContext ctx) : IPage
             Parts.FigureCard("Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
             Parts.FigureCard("Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.When(b, _now, zone) : "Never"),
                 "Once a day, and on Sync now: one complete file", 80),
-            Parts.FigureCard("Readings", Parts.CountValue(d.Summary.Readings, size: 32),
+            Parts.FigureCard("Readings", Parts.CountValue(d.Summary.Readings),
                 $"Over {Format.Count(d.Summary.Runs)} {(d.Summary.Runs == 1 ? "run" : "runs")}" + (d.Summary.First is { } first ? $" since {Format.When(first, _now, zone)}" : ""), 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);
 
         // Alerts before the runs: the run table is long, and an alert is what needs seeing.
-        page.Children.Add(Ui.Panel("Alerts", "What the collector raised, newest first, whether or not notifications are on. Red means something broke; amber is a warning.",
-            null, d.AlertTotal == 0 ? AlertsList([], zone) : Paged(AlertsList(d.Alerts ?? [], zone), _alertsPage, d.AlertTotal, "alerts", Pages.PageSize, to => _alertsPage = to)));
+        page.Children.Add(Ui.Panel("Alerts", null, null, d.AlertTotal == 0 ? AlertsList([], zone) : Paged(AlertsList(d.Alerts ?? [], zone), _alertsPage, d.AlertTotal, "alerts", Pages.PageSize, to => _alertsPage = to)));
         page.Children.Add(Ui.Panel("Runs", null, null, Paged(RunsTable(d.Runs, zone), _runsPage, d.RunTotal, "runs", RunsPerPage, to => _runsPage = to)));
         if (d.RstTask is { Exists: true } || d.Refusals.Any(r => r.Request == Windows.Collect.Collector.HealthRequest))
             page.Children.Add(RstPanel(d, zone));
         if (d.Refusals.Count > 0)
-            page.Children.Add(Ui.Panel("Requests a drive refused",
-                "Never sent again until the drive's firmware changes: each refused request adds an entry to the drive's own error log.",
-                null, RefusalsTable(d.Refusals, zone)));
+            page.Children.Add(Ui.Panel("Requests a drive refused", null, null, RefusalsTable(d.Refusals, zone)));
         page.Children.Add(Ui.Panel("Where things are", null, null, Places(d.DataDir)));
         return page;
     }
@@ -135,8 +132,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var body = new StackPanel { Spacing = 10 };
         if (d.RstTask is not { Exists: true } t)
         {
-            body.Children.Add(Parts.Note("Not installed. tools\\Install.ps1 -RstReader installs it under Program Files with a daily task, behind one administrator approval. Check what it reads first: see the README."));
-            return Ui.Panel("Intel RST reader", "Reads the health log of a drive that Intel RST will not pass on to a standard account.", null, body);
+            body.Children.Add(Parts.Note("Not installed. scripts\\Install.ps1 -RstReader installs it under Program Files with a daily task, behind one administrator approval. Check what it reads first: see the README."));
+            return Ui.Panel("Intel RST reader", null, null, body);
         }
         string? Line(string label, string? value) => value is null ? null : $"{label}: {value}";
         foreach (var line in new[]
@@ -146,11 +143,11 @@ public sealed class SyncPage(PageContext ctx) : IPage
             Line("Next run", t.NextRun is { } next ? Format.When(next, _now, zone) : null),
             Line("Its newest report", d.RstReport is { } r ? Format.When(r, _now, zone) : "none yet"),
         }.OfType<string>())
-            body.Children.Add(Ui.Text(line, 15, 400, Palette.TextMutedBrush, wrap: true));
+            body.Children.Add(Ui.Text(line, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
         var read = OverviewPage.ReadNowLink(ctx);
         read.Margin = new Thickness(0, 6, 0, 0);
         body.Children.Add(read);
-        return Ui.Panel("Intel RST reader", "Reads the health log of a drive that Intel RST will not pass on to a standard account: one command, Get Log Page, and nothing else.", null, body);
+        return Ui.Panel("Intel RST reader", null, null, body);
     }
 
     private static Border Spaced(Border alert)
@@ -191,8 +188,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
             Grid.SetColumn(badge, 1);
             row.Children.Add(badge);
             var text = new StackPanel { Spacing = 3 };
-            text.Children.Add(Ui.Text(a.Title, 15, 600, wrap: true));
-            text.Children.Add(Ui.Text(a.Body, 14.5, 400, Palette.TextMutedBrush, wrap: true));
+            text.Children.Add(Ui.Text(a.Title, TextStyle.Small, 600, wrap: true));
+            text.Children.Add(Ui.Text(a.Body, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
             list.Children.Add(row);
@@ -207,15 +204,15 @@ public sealed class SyncPage(PageContext ctx) : IPage
         foreach (var r in runs)
         {
             var kind = r.Status switch { "ok" => Ui.BadgeKind.Ok, "partial" => Ui.BadgeKind.Caution, "running" => Ui.BadgeKind.Plain, _ => Ui.BadgeKind.Bad };
-            var notes = DataTable.Cell(r.Error ?? "", Palette.TextMutedBrush, numeric: false);
+            var notes = DataTable.Cell(r.Error ?? "", OnyxTheme.TextDimBrush, numeric: false);
             if (r.Error is { } e) Ui.SetTip(notes, e);
             table.AddRow([
                 Parts.MonoCell(Format.When(r.Started, _now, zone)),
-                DataTable.Cell(r.Trigger, Palette.TextMutedBrush, numeric: false),
+                DataTable.Cell(r.Trigger, OnyxTheme.TextDimBrush, numeric: false),
                 Ui.Badge(r.Status, kind),
                 DataTable.Cell(r.DrivesRead.ToString()),
-                DataTable.Cell(r.DurationMs is { } ms ? $"{ms} ms" : "", Palette.TextMutedBrush),
-                DataTable.Cell(r.Backup ?? "", r.Backup is { } bk && bk != "ok" ? Palette.WarnBrush : Palette.TextMutedBrush, numeric: false),
+                DataTable.Cell(r.DurationMs is { } ms ? $"{ms} ms" : "", OnyxTheme.TextDimBrush),
+                DataTable.Cell(r.Backup ?? "", r.Backup is { } bk && bk != "ok" ? OnyxTheme.DangerBrush : OnyxTheme.TextDimBrush, numeric: false),
                 notes,
             ]);
         }
@@ -229,7 +226,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         {
             // Refusals recorded before 2026-10-24's fix carry Windows' full stop before the "; ".
             var error = r.Error.Replace(".; ", "; ");
-            var said = DataTable.Cell(error, Palette.TextMutedBrush, numeric: false);
+            var said = DataTable.Cell(error, OnyxTheme.TextDimBrush, numeric: false);
             Ui.SetTip(said, error);
             table.AddRow([DataTable.Cell(Ratings.DisplayName(r.Model), numeric: false), DataTable.Cell(r.Request, numeric: false), Parts.MonoCell(Format.When(r.First, _now, zone)),
                 Parts.MonoCell(r.Firmware), said]);
@@ -246,7 +243,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(Ui.Text(label, 15, 500, Palette.TextMutedBrush));
+            grid.Children.Add(Ui.Text(label, TextStyle.Small, 500, OnyxTheme.TextDimBrush));
             var p = Parts.MonoCell(path);
             Grid.SetColumn(p, 1);
             grid.Children.Add(p);

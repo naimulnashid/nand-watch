@@ -31,9 +31,9 @@ public sealed class MainWindow : Window
 
     private readonly Dictionary<PageKind, Button> _tabs = [];
     private readonly Button _sync;
-    private readonly TextBlock _syncText = Ui.Text("Sync now", 15, 500, Palette.TextMutedBrush, selectable: false);
-    private readonly Microsoft.UI.Xaml.Shapes.Ellipse _syncDot = new() { Width = 8, Height = 8, Fill = Palette.AccentBrush, VerticalAlignment = VerticalAlignment.Center };
-    private readonly ProgressRing _syncRing = new() { Width = 13, Height = 13, IsActive = false, Visibility = Visibility.Collapsed, Foreground = Palette.AccentBrightBrush };
+    private readonly TextBlock _syncText = Ui.Text("Sync now", TextStyle.Small, 500, OnyxTheme.TextDimBrush, selectable: false);
+    private readonly Microsoft.UI.Xaml.Shapes.Ellipse _syncDot = new() { Width = 8, Height = 8, Fill = OnyxTheme.AccentBrush, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ProgressRing _syncRing = new() { Width = 13, Height = 13, IsActive = false, Visibility = Visibility.Collapsed, Foreground = OnyxTheme.AccentBrightBrush };
     private readonly ScrollViewer _scroller = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private Grid _frame = null!;
@@ -57,16 +57,18 @@ public sealed class MainWindow : Window
 
         Zoom.Set(settings.Zoom);
         Zoom.Changed += OnZoomChanged;
+        // A chart's tooltip is a popup outside the zoomed page: it scales itself by this.
+        OnyxTheme.PopupScale = () => Zoom.Level;
         // Before anything is built, so the first frame is already the right theme.
-        Palette.Apply(ResolveTheme(settings.Theme));
+        OnyxTheme.Apply(ResolveTheme(settings.Theme));
         _systemColors.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            if (_settings.Theme == "system") Palette.Apply(ResolveTheme("system"));
+            if (_settings.Theme == "system") OnyxTheme.Apply(ResolveTheme("system"));
         });
-        Palette.Changed += OnThemeChanged;
+        OnyxTheme.Changed += OnThemeChanged;
         ConfigureWindow();
         BuildShell();
-        Root.RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark;
+        Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
 
         state.Changed += () =>
         {
@@ -113,19 +115,19 @@ public sealed class MainWindow : Window
     {
         _settings.Theme = choice;
         UiSettings.Change(s => s.Theme = choice);
-        Palette.Apply(ResolveTheme(choice));
+        OnyxTheme.Apply(ResolveTheme(choice));
         // The tray's menu follows the app's theme.
         TrayLink.Send("settings");
     }
 
     /// <summary>
-    /// The shared brushes have already been retinted (Palette.Apply); what is
+    /// The shared brushes have already been retinted (OnyxTheme.Apply); what is
     /// left is what baked a colour in when it was built: the caption buttons,
     /// the controls' own theme, the page's charts. So the page is rebuilt.
     /// </summary>
     private void OnThemeChanged()
     {
-        Root.RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark;
+        Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         PaintCaptionButtons();
         UpdateChrome();
         Rebuild(keepScroll: true);
@@ -136,12 +138,12 @@ public sealed class MainWindow : Window
         var bar = AppWindow.TitleBar;
         bar.ButtonBackgroundColor = Colors.Transparent;
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        bar.ButtonForegroundColor = Palette.TextMuted;
-        bar.ButtonInactiveForegroundColor = Palette.TextFaint;
-        bar.ButtonHoverBackgroundColor = Palette.SurfaceHover;
-        bar.ButtonHoverForegroundColor = Palette.Text;
-        bar.ButtonPressedBackgroundColor = Palette.BorderBright;
-        bar.ButtonPressedForegroundColor = Palette.Text;
+        bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
+        bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
+        bar.ButtonHoverBackgroundColor = OnyxTheme.SurfaceHoverBrush.Color;
+        bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
+        bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
+        bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
     }
 
     private void ConfigureWindow()
@@ -215,15 +217,15 @@ public sealed class MainWindow : Window
 
     private void BuildShell()
     {
-        Root.Background = Palette.BgBrush;
+        Root.Background = OnyxTheme.CanvasBrush;
         Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
         Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         // Title bar: draggable, the app's mark and name, room for the caption buttons.
-        var titleBar = new Grid { Background = Palette.BgBrush, Padding = new Thickness(16, 0, 150, 0) };
+        var titleBar = new Grid { Background = OnyxTheme.CanvasBrush, Padding = new Thickness(16, 0, 150, 0) };
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(new Image { Width = 16, Height = 16, Source = new BitmapImage(new Uri("ms-appx:///Assets/app-icon.png")) });
-        title.Children.Add(Ui.Text("NAND Watch", 12.5, 500, Palette.TextFaintBrush, selectable: false));
+        title.Children.Add(Ui.Text("NAND Watch", TextStyle.Caption, 500, OnyxTheme.TextFaintBrush, selectable: false));
         titleBar.Children.Add(title);
         Root.Children.Add(titleBar);
         SetTitleBar(titleBar);
@@ -253,7 +255,7 @@ public sealed class MainWindow : Window
         _scroller.Content = _frame;
         // Behind the page, a surface for the light theme's card shadows to fall
         // on (see Ui.ShadowReceiver): the page's own ancestors cannot receive.
-        var shadowReceiver = new Grid { Background = Palette.BgBrush };
+        var shadowReceiver = new Grid { Background = OnyxTheme.CanvasBrush };
         Grid.SetRow(shadowReceiver, 1);
         main.Children.Add(shadowReceiver);
         Ui.ShadowReceiver = shadowReceiver;
@@ -341,15 +343,15 @@ public sealed class MainWindow : Window
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(Ui.Text("Local only · no telemetry, no outbound requests · reads drives, never writes to them", 13, 400, Palette.TextFaintBrush));
-        var right = Ui.Text($"© {DateTime.Now.Year} Naimul Nashid · v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}", 13, 400, Palette.TextFaintBrush);
+        grid.Children.Add(Ui.Text("Local only · no telemetry, no outbound requests · reads drives, never writes to them", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
+        var right = Ui.Text($"© {DateTime.Now.Year} Naimul Nashid · v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
         return new Border
         {
             Margin = new Thickness(0, 54, 0, 0),
             Padding = new Thickness(0, 22, 0, 0),
-            BorderBrush = Palette.BorderBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = grid,
         };
@@ -368,13 +370,13 @@ public sealed class MainWindow : Window
         {
             var tab = new Button
             {
-                Content = Ui.Text(label, 15, 500, Palette.TextMutedBrush, selectable: false),
+                Content = Ui.Text(label, TextStyle.Small, 500, OnyxTheme.TextDimBrush, selectable: false),
                 Padding = new Thickness(14.4, 7.2, 14.4, 7.2),
-                CornerRadius = new CornerRadius(Ui.RadiusSmall),
+                CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
                 BorderThickness = new Thickness(0),
             };
-            tab.Resources["ButtonBackgroundPointerOver"] = Palette.SurfaceHoverBrush;
-            tab.Resources["ButtonBackgroundPressed"] = Palette.SurfaceHoverBrush;
+            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
             var target = kind;
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;
@@ -392,10 +394,10 @@ public sealed class MainWindow : Window
         {
             Padding = new Thickness(40, 12, 40, 12),
             MinHeight = 61,
-            BorderBrush = Palette.BorderBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(0, 1, 0, 1),
             // topbar-bg, not the canvas: on the light page a bar of the page's own grey has no edge.
-            Background = Palette.TopBarBrush,
+            Background = OnyxTheme.TopbarBrush,
             Child = grid,
         };
     }
@@ -412,16 +414,16 @@ public sealed class MainWindow : Window
             Padding = new Thickness(13.6, 5.4, 13.6, 6.4),
             CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1),
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.TransparentBrush;
-        button.Resources["ButtonBackgroundPressed"] = Palette.TransparentBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.TextFaintBrush;
-        button.Resources["ButtonBackgroundDisabled"] = Palette.TransparentBrush;
-        button.Resources["ButtonBorderBrushDisabled"] = Palette.BorderBrightBrush;
-        button.PointerEntered += (_, _) => { if (!_syncing) _syncText.Foreground = Palette.TextBrush; };
-        button.PointerExited += (_, _) => { if (!_syncing) _syncText.Foreground = Palette.TextMutedBrush; };
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
+        button.Resources["ButtonBackgroundDisabled"] = OnyxTheme.TransparentBrush;
+        button.Resources["ButtonBorderBrushDisabled"] = OnyxTheme.BorderStrongBrush;
+        button.PointerEntered += (_, _) => { if (!_syncing) _syncText.Foreground = OnyxTheme.TextBrush; };
+        button.PointerExited += (_, _) => { if (!_syncing) _syncText.Foreground = OnyxTheme.TextDimBrush; };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Sync now: read every drive and write the backup");
         ToolTipService.SetToolTip(button, Ui.TipContent("Read every drive now, as the hourly task does, and write the backup. It takes well under a second."));
         button.Click += async (_, _) => await SyncNowAsync();
@@ -438,7 +440,7 @@ public sealed class MainWindow : Window
         _syncRing.Visibility = Visibility.Visible;
         _syncRing.IsActive = true;
         _syncText.Text = "Reading…";
-        _syncText.Foreground = Palette.AccentBrightBrush;
+        _syncText.Foreground = OnyxTheme.AccentBrightBrush;
         var result = await _state.CollectAsync("sync", backup: true);
         var ok = result is { ExitCode: 0 };
         _syncing = false;
@@ -446,9 +448,9 @@ public sealed class MainWindow : Window
         _syncRing.IsActive = false;
         _syncRing.Visibility = Visibility.Collapsed;
         _syncDot.Visibility = Visibility.Visible;
-        _syncDot.Fill = ok ? Palette.AccentBrush : Palette.WarnBrush;
+        _syncDot.Fill = ok ? OnyxTheme.AccentBrush : OnyxTheme.DangerBrush;
         _syncText.Text = ok ? "Up to date" : "Sync failed";
-        _syncText.Foreground = ok ? Palette.TextMutedBrush : Palette.WarnBrush;
+        _syncText.Foreground = ok ? OnyxTheme.TextDimBrush : OnyxTheme.DangerBrush;
         var detail = result is null ? "No data folder is set." : $"{result.Status}: {result.DrivesRead} drive(s), backup {result.Backup ?? "not due"}, {result.DurationMs} ms. {string.Join(" ", result.Notes)}";
         ToolTipService.SetToolTip(_sync, Ui.TipContent(detail));
         if (!ok) await Shell.ShowMessage(this, "Sync failed", detail);
@@ -459,13 +461,13 @@ public sealed class MainWindow : Window
         {
             if (_syncing) return;
             _syncText.Text = "Sync now";
-            _syncText.Foreground = Palette.TextMutedBrush;
-            _syncDot.Fill = Palette.AccentBrush;
+            _syncText.Foreground = OnyxTheme.TextDimBrush;
+            _syncDot.Fill = OnyxTheme.AccentBrush;
         };
         timer.Start();
     }
 
-    private readonly TextBlock _zoomText = Ui.Text("", 14, 600, Palette.TextBrush, numeric: true, selectable: false);
+    private readonly TextBlock _zoomText = Ui.Text("", TextStyle.Small, 600, OnyxTheme.TextBrush, numeric: true, selectable: false);
     private Border? _zoomPill;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _zoomTimer;
 
@@ -476,9 +478,9 @@ public sealed class MainWindow : Window
         {
             Child = _zoomText,
             Padding = new Thickness(14, 7, 14, 7),
-            CornerRadius = new CornerRadius(Ui.RadiusSmall),
-            Background = Palette.TooltipBgBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
+            Background = OnyxTheme.PopoverBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
@@ -515,17 +517,17 @@ public sealed class MainWindow : Window
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "\uE713", FontSize = 15, Foreground = Palette.TextMutedBrush },
+            Content = new FontIcon { Glyph = "\uE713", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
             Width = 34,
             Height = 34,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(17),
             BorderThickness = new Thickness(1),
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.TextFaintBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -710,8 +712,8 @@ public sealed class MainWindow : Window
         {
             // A drive's page belongs to the Overview it opens from.
             var active = kind == (_route.Kind == PageKind.Drive ? PageKind.Overview : _route.Kind);
-            tab.Background = active ? Palette.AccentDimBrush : Palette.TransparentBrush;
-            if (tab.Content is TextBlock text) text.Foreground = active ? Palette.AccentBrightBrush : Palette.TextMutedBrush;
+            tab.Background = active ? OnyxTheme.AccentDimBrush : OnyxTheme.TransparentBrush;
+            if (tab.Content is TextBlock text) text.Foreground = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
         }
     }
 
@@ -722,7 +724,7 @@ public sealed class MainWindow : Window
     /// <summary>
     /// Development only: <c>NANDWATCH_DEBUG_VIEW=page,scroll</c> (a drive's
     /// page is <c>drive,id,scroll</c>) opens a
-    /// page at a scroll offset once its data is in, so tools\Capture-Window.ps1
+    /// page at a scroll offset once its data is in, so scripts\Capture-Window.ps1
     /// can photograph any section. <c>NANDWATCH_DEBUG_FULLPAGE=width</c> then
     /// grows the window to the page's whole height for a full-page capture.
     /// </summary>

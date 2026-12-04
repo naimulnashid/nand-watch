@@ -67,8 +67,8 @@ public static class TimeTicks
     /// <summary>Hours read "14:00" (midnight names its day); days "Oct 24"; months "Oct", with the year on January and the first tick; years "2027".</summary>
     private static string Label(DateTime t, Unit unit, bool first) => unit switch
     {
-        Unit.Hour => t.Hour == 0 ? t.ToString("MMM d", En) : t.ToString("HH:mm", En),
-        Unit.Day => t.ToString("MMM d", En),
+        Unit.Hour => t.Hour == 0 ? t.ToString("d MMM", En) : t.ToString("HH:mm", En),
+        Unit.Day => t.ToString("d MMM", En),
         Unit.Month => t.Month == 1 || first ? t.ToString("MMM yyyy", En) : t.ToString("MMM", En),
         _ => t.ToString("yyyy", En),
     };

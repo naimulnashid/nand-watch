@@ -40,5 +40,5 @@ CrystalDiskInfo, field by field.
 - **Never commit collected data.** `.gitignore` blocks databases, raw pages,
   logs and the `screenshots/` folder.
 - **Screenshots come from the invented history only**: regenerate them with
-  `tools\Capture-Readme.ps1`, never from your own drives.
+  `scripts\Capture-Readme.ps1`, never from your own drives.
 - **No new dependencies without a reason.**

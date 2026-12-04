@@ -41,7 +41,7 @@ public static class AppPaths
 
     /// <summary>
     /// What the elevated RST reader writes, in a folder only administrators
-    /// can write and the user can read (tools\Register-RstReader.ps1 makes it).
+    /// can write and the user can read (scripts\Register-RstReader.ps1 makes it).
     /// NANDWATCH_RST_FILE points elsewhere, for tests and demos.
     /// </summary>
     public static string RstReport => Environment.GetEnvironmentVariable("NANDWATCH_RST_FILE") is { Length: > 0 } file

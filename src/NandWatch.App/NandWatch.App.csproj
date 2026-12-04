@@ -28,11 +28,11 @@
        every page, so the XAML compiler (a Windows-only program) never runs and
        the app compiles on Linux too, for cloud sessions and CI. Two more
        Windows-only build steps are stood in for off Windows: the manifest
-       merge (tools/build/mt-shim.sh) and resource indexing (MakePri), which a
+       merge (scripts/build/mt-shim.sh) and resource indexing (MakePri), which a
        type-check does not need. A Linux build is a compile check, never a
        build to run. -->
   <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
-    <ManifestTool>$(MSBuildThisFileDirectory)../../tools/build/mt-shim.sh</ManifestTool>
+    <ManifestTool>$(MSBuildThisFileDirectory)../../scripts/build/mt-shim.sh</ManifestTool>
     <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
   </PropertyGroup>
 

@@ -14,7 +14,7 @@ calls, no account.
 ## Screenshots
 
 Every figure below is invented: two "Example" drives from `nandwatch
-demo-data`, nobody's real drives. `tools\Capture-Readme.ps1` makes them again
+demo-data`, nobody's real drives. `scripts\Capture-Readme.ps1` makes them again
 when the app changes. Each shows in the theme your GitHub is set to.
 
 <details open>
@@ -32,7 +32,7 @@ when the app changes. Each shows in the theme your GitHub is set to.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/drive-light.webp">
-  <img src="docs/screenshots/drive.webp" alt="One invented drive's page: a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a bar chart of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
+  <img src="docs/screenshots/drive.webp" alt="One invented drive's page: a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
 </picture>
 
 </details>
@@ -68,9 +68,9 @@ when the app changes. Each shows in the theme your GitHub is set to.
 - **A projected end date** as a range, from the last 30 and 90 days of use,
   once there are two weeks of history.
 - **A page of charts per drive**: data written against its rating with the
-  pace drawn ahead to where it reaches it; written per day, with days the PC
-  was off shown as off and days nothing was recorded shown as unknown, never
-  as zero; temperature against the drive's warning; free space; and a
+  pace drawn ahead to where it reaches it; written per day, where a day the
+  PC was off is a true zero and a day nothing was recorded says "Not
+  recorded"; temperature against the drive's warning; free space; and a
   calendar heat map of each day's writes. Each chart has its own range.
 - **Free space** of every volume, as a ring that turns amber below 10% free.
 - **Notifications** when a drive's health changes for the worse (a critical
@@ -111,7 +111,7 @@ powershell -ExecutionPolicy Bypass -File .\Install.ps1
 (10.0.100 or later), in PowerShell from a clone:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 ```
 
 Either way it installs the app and the collector into
@@ -300,8 +300,8 @@ temp folder. `nandwatch demo-data` makes an invented history to work against.
 On Windows, in PowerShell from the repo root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\Package-Release.ps1   # the release zip, in artifacts\
-powershell -ExecutionPolicy Bypass -File tools\Capture-Readme.ps1   # the README's screenshots, from invented data
+powershell -ExecutionPolicy Bypass -File scripts\Package-Release.ps1   # the release zip, in artifacts\
+powershell -ExecutionPolicy Bypass -File scripts\Capture-Readme.ps1   # the README's screenshots, from invented data
 ```
 
 ## Contributing, license and support

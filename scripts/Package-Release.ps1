@@ -25,7 +25,7 @@
   Keep this file pure ASCII, in Windows PowerShell 5.1 syntax.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Package-Release.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Package-Release.ps1
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent

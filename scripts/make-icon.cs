@@ -5,7 +5,7 @@
 // Regenerates src/NandWatch.App/Assets/app.ico, and the 64 px app-icon.png the
 // title bar shows, from src/NandWatch.App/Assets/app-icon.svg.
 //
-//   dotnet run tools/make-icon.cs
+//   dotnet run scripts/make-icon.cs
 //
 // Both are committed because the build embeds it in the exe, but it is a
 // derived file: change the SVG, then run this. Nothing checks that the two

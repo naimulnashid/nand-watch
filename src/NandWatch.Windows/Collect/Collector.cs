@@ -58,7 +58,7 @@ public static class Collector
     {
         var dataDir = AppPaths.DataDir;
         if (dataDir is null)
-            return Log(options, new CollectResult(2, "no data folder", 0, null, 0, [$"No data folder is set. Run tools\\Install.ps1, or set {AppPaths.DataDirVariable}."]));
+            return Log(options, new CollectResult(2, "no data folder", 0, null, 0, [$"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}."]));
 
         // One run at a time per data folder: the hourly task, sign-in, the
         // app's Sync now and the CLI can all start one.

@@ -12,10 +12,10 @@ public sealed record TaskInfo(bool Exists, bool Enabled, bool Running, DateTimeO
 /// </summary>
 public static class CollectorTask
 {
-    /// <summary>As tools\Register-Tasks.ps1 names it.</summary>
+    /// <summary>As scripts\Register-Tasks.ps1 names it.</summary>
     public const string Name = "NAND Watch Collector";
 
-    /// <summary>The elevated RST reader's task (tools\Register-RstReader.ps1), when it is installed.</summary>
+    /// <summary>The elevated RST reader's task (scripts\Register-RstReader.ps1), when it is installed.</summary>
     public const string RstReaderName = "NAND Watch RST Reader";
 
     private const int StateDisabled = 1, StateRunning = 4;

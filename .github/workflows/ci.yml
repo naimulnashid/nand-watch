@@ -10,7 +10,7 @@ jobs:
     # Nothing needs Windows to BUILD: NandWatch.Core is plain .NET, the
     # Windows projects compile anywhere (EnableWindowsTargeting), and the WinUI
     # app has no XAML and stands in for mt.exe off Windows
-    # (tools/build/mt-shim.sh). A compile check only: nothing built here runs.
+    # (scripts/build/mt-shim.sh). A compile check only: nothing built here runs.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

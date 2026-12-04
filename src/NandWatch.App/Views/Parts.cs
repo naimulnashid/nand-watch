@@ -18,14 +18,14 @@ public static class Parts
         if (before is not null) head.Children.Add(before);
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
         if (titleExtra is not null) titleRow.Children.Add(titleExtra);
-        var h1 = Ui.Text(title, 35, 600, spacing: -0.02);
+        var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         titleRow.Children.Add(h1);
         head.Children.Add(titleRow);
         if (sub is not null)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
-            line.Children.Add(Ui.Text(sub, 15, 400, Palette.TextMutedBrush, wrap: true));
+            line.Children.Add(Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
             if (after is not null) line.Children.Add(after);
             head.Children.Add(line);
         }
@@ -35,24 +35,29 @@ public static class Parts
     /// <summary>The small uppercase label over a figure.</summary>
     public static TextBlock StatLabel(string text)
     {
-        var label = Ui.Caps(text, 13, 0.09);
+        var label = Ui.Caps(text);
         label.IsTextSelectionEnabled = false;
         return label;
     }
 
     /// <summary>
-    /// A figure with its unit set smaller and dimmer beside it (Onyx: "units
-    /// sit beside the figure, smaller and in text-dim"), counting up once.
+    /// A figure in the stat style with its unit set smaller and dimmer beside
+    /// it (Onyx: "units sit beside the figure, smaller and in text-dim"),
+    /// counting up once. The unit is a fraction of the figure, never a size
+    /// of its own.
     /// </summary>
-    public static StackPanel NumberValue(double value, Func<double, string> format, string? unit, Brush? brush = null, double size = 44)
+    public static StackPanel NumberValue(double value, Func<double, string> format, string? unit, Brush? brush = null)
     {
+        var size = OnyxText.Size(TextStyle.Stat);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = size * 0.12 };
-        var number = Ui.Text("", size, 650, brush ?? Palette.TextBrush, -0.035, numeric: true);
+        var number = Ui.Text("", TextStyle.Stat, 650, brush ?? OnyxTheme.TextBrush, -0.035, numeric: true);
         CountUp.Apply(number, value, format);
         row.Children.Add(number);
         if (unit is not null)
         {
-            var unitText = Ui.Text(unit, size * 0.42, 600, Palette.TextMutedBrush);
+            var unitText = Ui.Text(unit, TextStyle.Stat, 600, OnyxTheme.TextDimBrush);
+            unitText.FontSize = size * 0.42;
+            unitText.CharacterSpacing = 0;
             unitText.VerticalAlignment = VerticalAlignment.Bottom;
             unitText.Margin = new Thickness(0, 0, 0, size * 0.14);
             row.Children.Add(unitText);
@@ -61,12 +66,12 @@ public static class Parts
     }
 
     /// <summary>A whole number with thousands separators, counting up.</summary>
-    public static StackPanel CountValue(long n, string? unit = null, Brush? brush = null, double size = 44) =>
-        NumberValue(n, v => Math.Round(v).ToString("N0", CultureInfo.GetCultureInfo("en-US")), unit, brush, size);
+    public static StackPanel CountValue(long n, string? unit = null, Brush? brush = null) =>
+        NumberValue(n, v => Math.Round(v).ToString("N0", CultureInfo.GetCultureInfo("en-US")), unit, brush);
 
     /// <summary>A figure that is text, not a number (a time, "not read"): no count-up.</summary>
-    public static TextBlock TextValue(string text, Brush? brush = null, double size = 32) =>
-        Ui.Text(text, size, 650, brush ?? Palette.TextBrush, -0.03, numeric: true);
+    public static TextBlock TextValue(string text, Brush? brush = null) =>
+        Ui.Text(text, TextStyle.Stat, 650, brush ?? OnyxTheme.TextBrush, -0.035, numeric: true);
 
     /// <summary>A figure card: label, a value, a line under it.</summary>
     public static Border FigureCard(string label, UIElement value, string? sub, int delay = 0)
@@ -77,7 +82,7 @@ public static class Parts
         stack.Children.Add(value);
         if (sub is not null)
         {
-            var s = Ui.Text(sub, 15, 400, Palette.TextMutedBrush, wrap: true);
+            var s = Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
             s.Margin = new Thickness(0, 6, 0, 0);
             stack.Children.Add(s);
         }
@@ -94,12 +99,12 @@ public static class Parts
     {
         var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, HorizontalAlignment = HorizontalAlignment.Right };
-        var l = Ui.Caps(label, 12, 0.08);
+        var l = Ui.Caps(label);
         l.VerticalAlignment = VerticalAlignment.Bottom;
         head.Children.Add(l);
-        head.Children.Add(Ui.Text(detail, 15, 500, Palette.TextMutedBrush));
+        head.Children.Add(Ui.Text(detail, TextStyle.Small, 500, OnyxTheme.TextDimBrush));
         box.Children.Add(head);
-        var v = Ui.Text(value, 21.6, 650, Palette.AccentBrightBrush, -0.02, numeric: true);
+        var v = Ui.Text(value, TextStyle.H2, 650, OnyxTheme.AccentBrightBrush, -0.02, numeric: true);
         v.HorizontalAlignment = HorizontalAlignment.Right;
         box.Children.Add(v);
         return box;
@@ -116,23 +121,23 @@ public static class Parts
     public static Border Alert(string title, string body, string? detail = null)
     {
         var stack = new StackPanel();
-        stack.Children.Add(Ui.Text(title, 20.8, 600, Palette.WarnBrush));
-        var b = Ui.Text(body, 15.5, 400, Palette.TextBrush, wrap: true);
+        stack.Children.Add(Ui.Text(title, TextStyle.H2, 600, OnyxTheme.DangerBrush));
+        var b = Ui.Text(body, TextStyle.Body, 400, OnyxTheme.TextBrush, wrap: true);
         b.Margin = new Thickness(0, 6, 0, 0);
         stack.Children.Add(b);
         if (detail is not null)
         {
-            var d = Ui.Paragraph(detail, 14.5, Palette.TextMutedBrush);
+            var d = Ui.Paragraph(detail, OnyxTheme.TextDimBrush);
             d.Margin = new Thickness(0, 9, 0, 0);
             stack.Children.Add(d);
         }
         var alert = new Border
         {
             Padding = new Thickness(21, 18, 21, 18),
-            CornerRadius = new CornerRadius(Ui.Radius),
-            BorderBrush = Palette.WarnBrush,
+            CornerRadius = new CornerRadius(OnyxMetrics.Radius),
+            BorderBrush = OnyxTheme.DangerBrush,
             BorderThickness = new Thickness(1),
-            Background = Palette.WarnDimBrush,
+            Background = OnyxTheme.DangerDimBrush,
             Margin = new Thickness(0, 0, 0, 18.4),
             Child = stack,
         };
@@ -144,10 +149,10 @@ public static class Parts
     public static StackPanel Empty(string title, string body, UIElement? action = null, string? code = null)
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(16, 64, 16, 64), MaxWidth = 620 };
-        var h = Ui.Text(title, 35, 600, spacing: -0.02);
+        var h = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         h.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(h);
-        var p = Ui.Text(body, 16, 400, Palette.TextMutedBrush, wrap: true);
+        var p = Ui.Text(body, TextStyle.Body, 400, OnyxTheme.TextDimBrush, wrap: true);
         p.TextAlignment = TextAlignment.Center;
         p.Margin = new Thickness(0, 13, 0, 22);
         stack.Children.Add(p);
@@ -155,14 +160,14 @@ public static class Parts
         {
             var pre = new Border
             {
-                Background = Palette.SurfaceBrush,
-                BorderBrush = Palette.BorderBrush,
+                Background = OnyxTheme.SurfaceBrush,
+                BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(Ui.RadiusSmall),
+                CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
                 Padding = new Thickness(18, 14, 18, 14),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 22),
-                Child = Ui.Mono(code, 14),
+                Child = Ui.Mono(code),
             };
             stack.Children.Add(pre);
         }
@@ -177,11 +182,11 @@ public static class Parts
     /// <summary>A short note under a chart, where a chart needs a second day to exist.</summary>
     public static TextBlock Note(string text)
     {
-        var note = Ui.Text(text, 15, 400, Palette.TextMutedBrush, wrap: true);
+        var note = Ui.Text(text, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
         note.LineHeight = 23;
         return note;
     }
 
     /// <summary>A mono cell (dates in the run table, recorded paths).</summary>
-    public static TextBlock MonoCell(string text, Brush? brush = null, double size = 14.5) => Ui.Mono(text, size, brush ?? Palette.TextBrush);
+    public static TextBlock MonoCell(string text, Brush? brush = null) => Ui.Mono(text, brush ?? OnyxTheme.TextBrush);
 }

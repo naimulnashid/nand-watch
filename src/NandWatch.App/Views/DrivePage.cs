@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using NandWatch.App.Charts;
+using NandWatch.App.Charting;
 using NandWatch.App.Controls;
 using NandWatch.App.Theme;
 using NandWatch.Core.Data;
@@ -112,16 +112,16 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /* ------------------------------------------------------------ Activity */
 
     /// <summary>
-    /// Bytes written a day as a calendar, Data Usage Native's layout: every
-    /// day since the first reading, in 26-week blocks stacked oldest first,
-    /// one colour scale for all of them. Outlined days had no reading, which
-    /// is not the same as a quiet day.
+    /// Bytes written a day as Onyx's heat map: every day since the first
+    /// reading, in 26-week blocks stacked oldest first, one colour scale for
+    /// all of them. A day the drive was off is a recorded zero; a day with no
+    /// reading is "no data", never a quiet day.
     /// </summary>
     private static Border ActivityPanel(IReadOnlyList<DayWrites> days)
     {
         var from = days[0].Date;
-        var to = days[^1].Date;
-        var blocks = Heatmap.Blocks(days, from, to);
+        var today = days[^1].Date;
+        var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
         var max = blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak);
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
@@ -130,15 +130,17 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             var head = new Grid { Margin = new Thickness(7, i == 0 ? 0 : 22, 7, 4) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Ui.Text(Heatmap.BlockLabel(block), 15, 600));
-            var total = Ui.Text(Format.BytesText(block.Total), 15, 500, Palette.TextMutedBrush, numeric: true);
+            head.Children.Add(Ui.Text(Heatmap.BlockLabel(block), TextStyle.Small, 600));
+            var total = Ui.Text(Format.BytesText(block.Total), TextStyle.Small, 500, OnyxTheme.TextDimBrush, numeric: true);
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max));
+            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), iso => Format.DayLong(Heatmap.Parse(iso))));
         }
-        body.Children.Add(HeatmapView.Legend(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), $"since {Format.Date(from)}"));
-        return Ui.Panel("Activity", "Data written each day, in blocks of 26 weeks. Outlined days had no reading.", null, body);
+        var active = blocks.Sum(b => b.ActiveDays);
+        body.Children.Add(HeatmapView.Legend(
+            $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}"));
+        return Ui.Panel("Activity", null, null, body);
     }
 
     /* ---------------------------------------------------------------- Life */
@@ -166,23 +168,29 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             projections.Add(new Projected(last, to, brush));
             if (to.At > end) end = to.At;
         }
-        Pace(life.End30, Palette.AccentBrightBrush);
-        Pace(life.End90, Palette.TextMutedBrush);
+        Pace(life.End30, OnyxTheme.AccentBrightBrush);
+        Pace(life.End90, OnyxTheme.TextDimBrush);
         // No projection: the axis ends at now, with a range to draw even on a first reading.
         if (end - start < TimeSpan.FromHours(1)) end = start.AddHours(1);
 
         var chart = new TimeLineChart(
-            [new LineSeries("Written", Palette.Accent, [d.Written.ToList()], Fill: true)],
+            [new LineSeries("Written", OnyxTheme.AccentColor, [d.Written.ToList()], Fill: true)],
             start, end, Math.Max(rated ?? 0, written),
             Format.TbTick, v => $"{v:N2} TB written",
-            rated is { } rr ? [new Reference(rr, $"{Format.Tbw(life.RatedTbw!.Value)} rating", Palette.TextMutedBrush)] : null,
+            rated is { } rr ? [new Reference(rr, $"{Format.Tbw(life.RatedTbw!.Value)} rating", OnyxTheme.TextDimBrush)] : null,
             projections, daily: true);
-        body.Children.Add(chart);
+        var chartBody = new StackPanel();
+        chartBody.Children.Add(chart);
+        // The two paces are dashed: the key says which is which.
+        if (projections.Count > 0)
+            chartBody.Children.Add(new ChartLegend([
+                new("Written", OnyxTheme.AccentColor),
+                new("Last 30 days' pace", OnyxTheme.AccentBrightBrush.Color),
+                new("Last 90 days' pace", OnyxTheme.TextDimBrush.Color),
+            ]));
+        body.Children.Add(chartBody);
         body.Children.Add(Parts.Note(LifeNote(life)));
-        var subtitle = rated is null
-            ? "Data written over the drive's life, from its own counter. No endurance rating is known for this model."
-            : "Data written over the drive's life, from its own counter, against its endurance rating. Dashed: where the last 30 days' pace (bright) and 90 days' pace (dim) reach the rating.";
-        return Ui.Panel("Life", subtitle, null, body);
+        return Ui.Panel("Life", null, null, body);
     }
 
     private static string LifeNote(LifeEstimate life)
@@ -203,8 +211,13 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private Border WritesPanel(DriveDetail d)
     {
         var body = new StackPanel { Spacing = 14 };
-        body.Children.Add(new DailyWritesChart(d.Writes, d.Reads));
+        var reads = d.Reads.ToDictionary(x => x.Date);
+        body.Children.Add(new TrendChart(
+            DailyBytes.Points(d.Writes), Format.BytesText, iso => Format.DayLong(Heatmap.Parse(iso)),
+            Axes.ByteTick, iso => Format.DayShort(Heatmap.Parse(iso)), height: 280,
+            details: p => Detail(Heatmap.Parse(p.Date))));
         var measured = d.Writes.Where(x => x.State != DayState.Unknown).ToList();
+        var rst = d.Summary.Latest?.HealthSource == Core.Data.DriveReading.RstSource;
         if (measured.Count > 0)
         {
             var bytes = measured.Sum(x => (double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit);
@@ -213,13 +226,25 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             body.Children.Add(Parts.Note(
                 $"{Format.BytesText(bytes)} over {measured.Count} {(measured.Count == 1 ? "day" : "days")} with a reading, {Format.BytesText(bytes / measured.Count)} a day on average. " +
                 $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText((double)(busiest.Units ?? 0) * HealthLog.BytesPerDataUnit)}." +
-                (unknown > 0 ? $" {unknown} {(unknown == 1 ? "day has" : "days have")} no reading (outlined)." : "")));
+                (unknown > 0 ? $" {unknown} {(unknown == 1 ? "day has" : "days have")} no reading." : "") +
+                // A caveat the chart cannot show: this drive's days are its reads, not its calendar days.
+                (rst ? " Read once a day through Intel RST: each day holds the writes since the read before." : "")));
         }
-        var subtitle = d.Summary.Latest?.HealthSource == Core.Data.DriveReading.RstSource
-            ? "From the drive's own counter, read once a day through Intel RST: each bar holds the writes since the read before, filed under the day of the read. Paler: a read was missed, and the total covers more than a day."
-            : "From the drive's own counter, filed under the day of the reading that saw it. Paler: the total includes writes from an unrecorded stretch before it.";
-        return Ui.Panel("Written per day", subtitle,
+        return Ui.Panel("Written per day", null,
             Range("Written per day range", [30, 90, 0], _writeDays, v => _writeDays = v), body);
+
+        TooltipDetail? Detail(DateOnly date)
+        {
+            var day = d.Writes.FirstOrDefault(x => x.Date == date);
+            if (day is null) return null;
+            List<TooltipRow>? rows = reads.TryGetValue(date, out var read) && read.State == DayState.Known
+                ? [new("Read", Format.BytesText((read.Units ?? 0) * (double)HealthLog.BytesPerDataUnit))]
+                : null;
+            var note = day.State == DayState.Off ? "The drive was off all day"
+                : day.IncludesGap ? "Includes writes from the unrecorded stretch before it"
+                : null;
+            return new TooltipDetail(rows, note);
+        }
     }
 
     /* --------------------------------------------------------- Temperature */
@@ -228,18 +253,17 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     {
         var warning = d.Summary.Latest?.WarningTemperatureC;
         var aside = Range("Temperature range", [2, 7, 30], _tempDays, v => _tempDays = v);
-        const string subtitle = "Windows' reading of the drive's sensor, every hour. Dashed: the temperature at which the drive warns.";
         if (d.Temperatures.Count == 0)
-            return Ui.Panel("Temperature", subtitle, aside, Parts.Note("No temperature readings in this range."));
+            return Ui.Panel("Temperature", null, aside, Parts.Note("No temperature readings in this range."));
         var body = new StackPanel { Spacing = 14 };
         var max = d.Temperatures.Max(p => p.Value);
         body.Children.Add(new TimeLineChart(
-            [new LineSeries("Temperature", Palette.Accent, Series.Runs(d.Temperatures, WriteHistory.ShortInterval))],
+            [new LineSeries("Temperature", OnyxTheme.AccentColor, Series.Runs(d.Temperatures, WriteHistory.ShortInterval))],
             HealthQueries.WindowStart(_now, _tempDays, _first), _now, Math.Max(max, warning ?? 0),
             v => $"{v:0} °C", v => $"{v:0} °C",
-            warning is { } w ? [new Reference(w, $"Warns at {w} °C", Palette.CautionBrush)] : null));
+            warning is { } w ? [new Reference(w, $"Warns at {w} °C", OnyxTheme.WarningBrush)] : null));
         body.Children.Add(Parts.Note($"Highest {max:0} °C, lowest {d.Temperatures.Min(p => p.Value):0} °C, over {d.Temperatures.Count} readings."));
-        return Ui.Panel("Temperature", subtitle, aside, body);
+        return Ui.Panel("Temperature", null, aside, body);
     }
 
     /* ---------------------------------------------------------- Free space */
@@ -247,18 +271,20 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private Border FreeSpacePanel(DriveDetail d)
     {
         var aside = Range("Free space range", [30, 90, 0], _spaceDays, v => _spaceDays = v);
-        const string subtitle = "Free space on each of the drive's volumes, one reading a day. A fuller drive leaves less room for its own housekeeping.";
         if (d.FreeSpace.Count == 0 || d.FreeSpace.All(v => v.Free.Count == 0))
-            return Ui.Panel("Free space", subtitle, aside, Parts.Note("No free-space readings in this range."));
-        var series = d.FreeSpace.Select((v, i) => new LineSeries(v.Letter, d.FreeSpace.Count == 1 ? Palette.Accent : Palette.Series(i),
+            return Ui.Panel("Free space", null, aside, Parts.Note("No free-space readings in this range."));
+        var series = d.FreeSpace.Select((v, i) => new LineSeries(v.Letter, d.FreeSpace.Count == 1 ? OnyxTheme.AccentColor : OnyxTheme.Series(i),
             Series.Runs(v.Free, TimeSpan.FromHours(48)))).ToList();
         var start = _spaceDays == 0 ? d.FreeSpace.Min(v => v.Free[0].At) : HealthQueries.WindowStart(_now, _spaceDays, _first);
         var body = new StackPanel { Spacing = 14 };
-        body.Children.Add(new TimeLineChart(series, start, _now, d.FreeSpace.Max(v => (double)v.TotalBytes),
+        var chartBody = new StackPanel();
+        chartBody.Children.Add(new TimeLineChart(series, start, _now, d.FreeSpace.Max(v => (double)v.TotalBytes),
             Axes.ByteTick, v => $"{Format.BytesText(v)} free", daily: true));
+        if (series.Count > 1) chartBody.Children.Add(new ChartLegend(series.Select(x => new LegendItem(x.Name, x.Color))));
+        body.Children.Add(chartBody);
         body.Children.Add(Parts.Note(string.Join("  ·  ", d.FreeSpace.Select(v =>
             $"{v.Letter} {Format.BytesText(v.Free[^1].Value)} free of {Format.BytesText(v.TotalBytes)} ({Format.Percent(v.Free[^1].Value / v.TotalBytes * 100)})"))));
-        return Ui.Panel("Free space", subtitle, aside, body);
+        return Ui.Panel("Free space", null, aside, body);
     }
 
     /* --------------------------------------------------------------- Parts */

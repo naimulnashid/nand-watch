@@ -6,15 +6,17 @@ using NandWatch.App.Theme;
 using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
-namespace NandWatch.App.Charts;
+namespace NandWatch.App.Charting;
 
 /// <summary>
 /// A ring for one share of a whole (a volume's used space), with whatever
 /// the caller puts in the hole. The sector geometry and the entry are AI
-/// Usage Native's DonutChart, cut down to one slice on a track.
+/// Usage Native's UsageRing, cut down to one slice on a track.
 /// </summary>
-public sealed class DonutChart : Grid
+public sealed class UsageRing : Grid
 {
+    public const double DefaultSize = 168;
+
     private readonly Canvas _canvas = new();
     private readonly double _fraction;
     private readonly Brush _fill;
@@ -22,12 +24,12 @@ public sealed class DonutChart : Grid
     private readonly bool _animate;
 
     /// <param name="track">The rest of the ring: the fill's dim variant, so the whole reads as one ring in both themes.</param>
-    public DonutChart(double fraction, Brush fill, Brush track, UIElement centre, double size = 168, bool animate = true)
+    public UsageRing(double fraction, Brush fill, Brush track, UIElement centre, double size = DefaultSize, bool animate = true)
     {
         _fraction = Math.Clamp(fraction, 0, 1);
         _fill = fill;
         _track = track;
-        _animate = animate && Motion.Enabled;
+        _animate = animate && OnyxMotion.Enabled;
         Width = size;
         Height = size;
         Children.Add(_canvas);

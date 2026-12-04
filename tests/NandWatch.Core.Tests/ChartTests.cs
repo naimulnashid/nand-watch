@@ -52,51 +52,39 @@ public class SeriesTests
     }
 }
 
-public class HeatmapTests
+public class DailyBytesTests
 {
-    private static readonly DateOnly Sat = new(2026, 10, 24);   // a Saturday: row 0
+    private static readonly DateOnly Sat = new(2026, 10, 24);   // a Saturday: row 0 of Onyx's Saturday-first weeks
+
+    private static readonly List<DayWrites> Days =
+    [
+        new(Sat.AddDays(1), 2, DayState.Known, false),
+        new(Sat.AddDays(2), 0, DayState.Off, false),
+        new(Sat.AddDays(3), null, DayState.Unknown, false),
+        new(Sat.AddDays(4), 0, DayState.Known, false),
+        new(Sat.AddDays(5), 5, DayState.Known, true),
+    ];
 
     [Fact]
-    public void Each_kind_of_day_keeps_its_own_cell()
+    public void An_off_day_is_a_recorded_zero_and_an_unknown_day_no_record()
     {
-        var from = Sat.AddDays(1);   // the first reading on Sunday
-        var today = Sat.AddDays(5);
-        var days = new List<DayWrites>
-        {
-            new(from, 2, DayState.Known, false),
-            new(from.AddDays(1), 0, DayState.Off, false),
-            new(from.AddDays(2), null, DayState.Unknown, false),
-            new(from.AddDays(3), 0, DayState.Known, false),
-            new(from.AddDays(4), 5, DayState.Known, true),
-        };
-        var block = Assert.Single(Heatmap.Blocks(days, from, today));
+        Assert.Equal([2 * 512_000d, 0, null, 0, 5 * 512_000d], DailyBytes.Points(Days).Select(p => p.Value));
+        Assert.Equal(["2026-10-25", "2026-10-26", "2026-10-28", "2026-10-29"], DailyBytes.Recorded(Days).Select(d => d.Date));
+    }
+
+    [Fact]
+    public void Each_kind_of_day_keeps_its_own_cell_in_Onyx_heat_map()
+    {
+        var block = Assert.Single(Heatmap.Expanded(DailyBytes.Recorded(Days), Sat.AddDays(5)));
         var week = block.Cells.Where(c => c.Column == 0).ToList();
-        Assert.Equal(
-            [CellKind.Hidden, CellKind.Known, CellKind.Off, CellKind.Unknown, CellKind.Known, CellKind.Known, CellKind.Hidden],
-            week.Select(c => c.Kind));
-        Assert.Equal(2 * 512_000L, week[1].Bytes);
-        Assert.True(week[5].IncludesGap);
+        // Before the first reading: hidden. Unknown: drawn as "no data". Off and known: recorded.
+        Assert.Equal([true, false, false, false, false, false, true], week.Select(c => c.Hidden));
+        Assert.Equal([false, true, true, false, true, true, false], week.Select(c => c.Known));
         Assert.Equal(7 * 512_000L, block.Total);
         Assert.Equal(5 * 512_000L, block.Peak);
-        Assert.Equal(2, block.ActiveDays);   // a known quiet day is not active
-        Assert.All(block.Cells.Where(c => c.Column > 0), c => Assert.Equal(CellKind.Hidden, c.Kind));
-        Assert.Equal(from, block.First);
+        Assert.Equal(2, block.ActiveDays);   // a quiet day, off or known, is not active
+        Assert.Equal("2026-10-25", block.First);
     }
-
-    [Fact]
-    public void A_long_history_is_split_into_contiguous_26_week_blocks()
-    {
-        var blocks = Heatmap.Blocks([], Sat, Sat.AddDays(26 * 7));
-        Assert.Equal(2, blocks.Count);
-        Assert.Equal(blocks[0].Last.AddDays(1), blocks[1].First);
-    }
-
-    [Theory]
-    [InlineData(0, 100, 0)]
-    [InlineData(5, 100, 1)]
-    [InlineData(30, 100, 3)]
-    [InlineData(100, 100, 5)]
-    public void Steps_follow_the_ramp(long value, long max, int step) => Assert.Equal(step, Heatmap.Step(value, max));
 }
 
 public class TimeTickTests
@@ -110,7 +98,7 @@ public class TimeTickTests
         var ticks = TimeTicks.For(start, start.AddDays(2), Dhaka, 8);
         Assert.InRange(ticks.Count, 2, 8);
         Assert.All(ticks, t => Assert.Equal(0, TimeZoneInfo.ConvertTime(t.At, Dhaka).Minute));
-        Assert.Contains(ticks, t => t.Label == "Oct 25");   // midnight names its day
+        Assert.Contains(ticks, t => t.Label == "25 Oct");   // midnight names its day
     }
 
     [Fact]

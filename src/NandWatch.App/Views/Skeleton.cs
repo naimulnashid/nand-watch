@@ -1,36 +1,33 @@
-using NandWatch.App.Charts;
-using NandWatch.App.Theme;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
+using NandWatch.App.Charting;
+using NandWatch.App.Theme;
 
 namespace NandWatch.App.Views;
 
 /// <summary>
-/// Loading skeletons: a page built by its OWN <c>Build()</c> from stand-in
-/// data (<see cref="Placeholder"/>), then turned into shapes - so nothing moves
-/// when the real data lands, because every height came from the real layout.
+/// Loading skeletons (rulebook: components, "Skeleton"): a page built by its
+/// OWN build code from stand-in data, then turned into shapes, so nothing
+/// moves when the real data lands, because every height came from the real
+/// layout. A skeleton cannot drift from a page it is.
 /// </summary>
 /// <remarks>
-/// <para>The web dashboard's skeletons do the same with the page's own markup,
-/// and measured to the pixel against the real pages. Here the page code itself
-/// is reused, which is stronger: a skeleton cannot drift from a page it is.</para>
-/// <para>What the conversion does: text keeps its layout but is painted as a
-/// bar behind each line (a <see cref="TextHighlighter"/>, the XAML equivalent
-/// of the web's inline shimmer); a chart becomes a plain block of its own
-/// height; swatches, cells and bars go neutral; logos never load; nothing is
-/// interactive; and the whole page pulses gently.</para>
+/// What the conversion does: text keeps its layout but is painted as a bar
+/// behind each line; a chart becomes a plain block of its own height;
+/// swatches, cells and bars go neutral; images never show; nothing is
+/// interactive; and the whole page pulses gently. Cards keep their surface.
 /// </remarks>
 public static class Skeleton
 {
     /// <summary>Marks a skeleton's root, so controls inside can tell (see <see cref="Contains"/>).</summary>
-    private const string Marker = "skeleton";
+    private const string Marker = "onyx-skeleton";
 
     /// <summary>Turns a built page into its skeleton, in place.</summary>
-    public static UIElement Apply(FrameworkElement root)
+    public static T Apply<T>(T root) where T : FrameworkElement
     {
         root.Tag = Marker;
         root.IsHitTestVisible = false;
@@ -40,8 +37,8 @@ public static class Skeleton
     }
 
     /// <summary>
-    /// Whether an element sits inside a skeleton. A logo that would load, or a
-    /// count-up that would animate, asks this first.
+    /// Whether an element sits inside a skeleton. A logo that would load, or
+    /// a count-up that would animate, asks this first.
     /// </summary>
     public static bool Contains(DependencyObject element)
     {
@@ -50,11 +47,12 @@ public static class Skeleton
         return false;
     }
 
-    /// <summary>
-    /// The bar is the border shade, as in Onyx's Skeleton.cs: the quietest that still shows on a card in
-    /// both themes. It was surface-inset, which on the dark card is one step from the card and did not show.
-    /// </summary>
-    private static Brush BarBrush => Palette.BorderBrush;
+    /// <summary>The bar is the border shade: the quietest that still shows on a card in both themes.</summary>
+    internal static Brush Bar => OnyxTheme.BorderBrush;
+
+    private static bool IsGround(Brush? brush) =>
+        brush is null || ReferenceEquals(brush, OnyxTheme.SurfaceBrush) || ReferenceEquals(brush, OnyxTheme.CanvasBrush)
+        || ReferenceEquals(brush, OnyxTheme.TransparentBrush) || brush is SolidColorBrush { Color.A: 0 };
 
     private static void Walk(object? node)
     {
@@ -62,19 +60,19 @@ public static class Skeleton
         {
             case ChartSurface chart:
                 // A chart is a block of its own height: its shapes are data.
-                chart.Background = BarBrush;
-                chart.CornerRadius = new CornerRadius(Ui.RadiusSmall);
+                chart.Background = Bar;
+                chart.CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm);
                 foreach (var child in chart.Children) child.Visibility = Visibility.Collapsed;
                 return;
             case TextBlock text:
-                Bar(text);
+                TextBar(text);
                 return;
             case RichTextBlock rich:
-                rich.Foreground = Palette.TransparentBrush;
+                rich.Foreground = OnyxTheme.TransparentBrush;
                 return;
             case Shape shape:
-                if (shape.Fill is not null) shape.Fill = BarBrush;
-                if (shape.Stroke is not null) shape.Stroke = BarBrush;
+                if (shape.Fill is not null) shape.Fill = Bar;
+                if (shape.Stroke is not null) shape.Stroke = Bar;
                 return;
             case Image image:
                 image.Opacity = 0;
@@ -83,34 +81,31 @@ public static class Skeleton
                 ring.Visibility = Visibility.Collapsed;
                 return;
             case Border border:
-                // A filled box inside a card - a swatch, a share bar, a badge -
-                // goes neutral. Cards themselves keep their surface.
-                if (border.Background is SolidColorBrush fill && fill != Palette.SurfaceBrush && fill != Palette.BgBrush && fill.Color.A > 0)
-                    border.Background = BarBrush;
+                // A filled box inside a card (a swatch, a share bar, a badge) goes neutral.
+                if (!IsGround(border.Background)) border.Background = Bar;
                 Walk(border.Child);
                 return;
             case Panel panel:
-                if (panel.Background is SolidColorBrush pf && pf != Palette.SurfaceBrush && pf != Palette.BgBrush && pf != Palette.TransparentBrush && pf.Color.A > 0)
-                    panel.Background = BarBrush;
+                if (!IsGround(panel.Background)) panel.Background = Bar;
                 foreach (var child in panel.Children) Walk(child);
                 return;
-            // The next three are Onyx's (reference/winui/Skeleton.cs), for the
-            // copied pager: a chip is a neutral pill of its own size, the page
-            // box a neutral field, and a UserControl is walked into.
             case Button button:
+                // A chip is a pill of its own size: no label, no edge, no accent,
+                // and not a stop for Tab (hit testing is off, the keyboard is not).
                 // Enabled, so the template paints these two and not its disabled
                 // colours. The control's own resources are left alone: writing a
-                // key into them here threw 0x800F0902 (Onyx, 2026-11-16).
+                // key into them here threw 0x800F0902 (2026-11-16).
                 button.IsEnabled = true;
-                button.Background = button.BorderBrush = BarBrush;
+                button.Background = button.BorderBrush = Bar;
                 button.Opacity = 1;
                 button.IsTabStop = false;
-                if (button.Content is TextBlock label) label.Foreground = Palette.TransparentBrush;
+                if (button.Content is TextBlock label) label.Foreground = OnyxTheme.TransparentBrush;
+                // A button built from an icon and a label (Sync now) is walked like any panel.
                 else Walk(button.Content);
                 return;
             case TextBox field:
-                field.Background = field.BorderBrush = BarBrush;
-                field.Foreground = Palette.TransparentBrush;
+                field.Background = field.BorderBrush = Bar;
+                field.Foreground = OnyxTheme.TransparentBrush;
                 field.IsTabStop = false;
                 return;
             case ContentControl control:
@@ -126,16 +121,16 @@ public static class Skeleton
     }
 
     /// <summary>Text laid out as itself, shown as a bar behind every line.</summary>
-    private static void Bar(TextBlock text)
+    private static void TextBar(TextBlock text)
     {
-        text.Foreground = Palette.TransparentBrush;
+        text.Foreground = OnyxTheme.TransparentBrush;
         text.IsTextSelectionEnabled = false;
         void Highlight()
         {
             text.TextHighlighters.Clear();
             var length = text.Text?.Length ?? 0;
             if (length == 0) return;
-            var highlighter = new TextHighlighter { Background = BarBrush, Foreground = Palette.TransparentBrush };
+            var highlighter = new TextHighlighter { Background = Bar, Foreground = OnyxTheme.TransparentBrush };
             highlighter.Ranges.Add(new TextRange { StartIndex = 0, Length = length });
             text.TextHighlighters.Add(highlighter);
         }
@@ -144,24 +139,19 @@ public static class Skeleton
         text.Loaded += (_, _) => Highlight();
     }
 
-    private static void Pulse(UIElement root)
+    private static void Pulse(FrameworkElement root)
     {
-        if (!Motion.Enabled) return;
-        var story = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+        if (!OnyxMotion.Enabled) return;
         var fade = new DoubleAnimation
         {
-            From = 1,
-            To = 0.55,
-            Duration = new Duration(TimeSpan.FromMilliseconds(900)),
+            From = 1, To = 0.55, Duration = new Duration(TimeSpan.FromMilliseconds(900)),
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
         };
         Storyboard.SetTarget(fade, root);
         Storyboard.SetTargetProperty(fade, "Opacity");
+        var story = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
         story.Children.Add(fade);
-        if (root is FrameworkElement fe)
-        {
-            fe.Loaded += (_, _) => story.Begin();
-            fe.Unloaded += (_, _) => story.Stop();
-        }
+        root.Loaded += (_, _) => story.Begin();
+        root.Unloaded += (_, _) => story.Stop();
     }
 }
