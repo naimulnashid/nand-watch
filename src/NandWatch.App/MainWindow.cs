@@ -140,7 +140,7 @@ public sealed class MainWindow : Window
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
         bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = OnyxTheme.SurfaceHoverBrush.Color;
+        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.CanvasBrush.Color);
         bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
         bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
         bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
@@ -375,8 +375,8 @@ public sealed class MainWindow : Window
                 CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
                 BorderThickness = new Thickness(0),
             };
-            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;
@@ -526,7 +526,7 @@ public sealed class MainWindow : Window
             Background = OnyxTheme.TransparentBrush,
             BorderBrush = OnyxTheme.BorderStrongBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
@@ -612,7 +612,7 @@ public sealed class MainWindow : Window
         exit.Click += (_, _) => Exit();
         flyout.Items.Add(exit);
 
-        button.Flyout = flyout;
+        button.Flyout = Ui.Menu(flyout);
         return button;
     }
 
