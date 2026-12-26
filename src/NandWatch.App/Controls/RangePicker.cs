@@ -44,6 +44,6 @@ public static class RangePicker
             if (box.SelectedItem is ComboBoxItem { Tag: int days } && days != current) onChange(days);
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, automationName);
-        return box;
+        return Ui.Options(box);
     }
 }
