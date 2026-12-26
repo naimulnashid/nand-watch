@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using NandWatch.App.Charting;
+using NandWatch.App.Controls;
 using NandWatch.App.Theme;
 
 namespace NandWatch.App.Views;
@@ -88,6 +89,12 @@ public static class Skeleton
             case Panel panel:
                 if (!IsGround(panel.Background)) panel.Background = Bar;
                 foreach (var child in panel.Children) Walk(child);
+                return;
+            case OnyxPicker picker:
+                // A range menu in a card head ("Last 30 days"): a field of its own size, no text, no chevron.
+                picker.Background = picker.BorderBrush = Bar;
+                if (picker.Content is UIElement face) face.Opacity = 0;
+                picker.IsTabStop = false;
                 return;
             case Button button:
                 // A chip is a pill of its own size: no label, no edge, no accent,

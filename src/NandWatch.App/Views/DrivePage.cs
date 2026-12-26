@@ -290,7 +290,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /* --------------------------------------------------------------- Parts */
 
     /// <summary>A panel's range drop-down, at its top right; a choice reloads the page in place.</summary>
-    private ComboBox Range(string name, int[] options, int current, Action<int> set) =>
+    private OnyxPicker Range(string name, int[] options, int current, Action<int> set) =>
         RangePicker.Create(name, options, current, value =>
         {
             set(value);
