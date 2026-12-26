@@ -39,30 +39,7 @@ public sealed class TrayHost : IDisposable
         };
 
         var menu = new PopupMenu();
-        foreach (var item in TrayMenu.Build(spec))
-        {
-            switch (item.Kind)
-            {
-                case TrayItemKind.Separator:
-                    menu.Items.Add(new PopupMenuSeparator());
-                    break;
-                case TrayItemKind.Toggle:
-                    PopupMenuItem? toggle = null;
-                    toggle = new PopupMenuItem(item.Text, (_, _) => onUi(() =>
-                    {
-                        item.Run!();
-                        toggle!.Checked = item.Checked!();
-                    }))
-                    { Checked = item.Checked!() };
-                    _toggles.Add((toggle, item.Checked!));
-                    menu.Items.Add(toggle);
-                    break;
-                default:
-                    // The first item is what a double-click runs.
-                    menu.Items.Add(new PopupMenuItem(item.Text, (_, _) => onUi(item.Run!)));
-                    break;
-            }
-        }
+        foreach (var item in TrayMenu.Build(spec)) Add(menu.Items, item, onUi);
         _tray.ContextMenu = menu;
 
         _tray.MessageWindow.MouseEventReceived += (_, e) =>
@@ -72,6 +49,36 @@ public sealed class TrayHost : IDisposable
         _tray.Create();
         // Without this the right-click menu ignores the app's light or dark theme.
         MenuTheme.Allow(_tray.MessageWindow.Handle);
+    }
+
+    private void Add(ICollection<PopupItem> items, TrayItem item, Action<Action> onUi)
+    {
+        switch (item.Kind)
+        {
+            case TrayItemKind.Separator:
+                items.Add(new PopupMenuSeparator());
+                break;
+            case TrayItemKind.Submenu:
+                var sub = new PopupSubMenu(item.Text);
+                foreach (var child in item.Items) Add(sub.Items, child, onUi);
+                items.Add(sub);
+                break;
+            case TrayItemKind.Toggle:
+                PopupMenuItem? toggle = null;
+                toggle = new PopupMenuItem(item.Text, (_, _) => onUi(() =>
+                {
+                    item.Run!();
+                    toggle!.Checked = item.Checked!();
+                }))
+                { Checked = item.Checked!() };
+                _toggles.Add((toggle, item.Checked!));
+                items.Add(toggle);
+                break;
+            default:
+                // The first item is what a double-click runs.
+                items.Add(new PopupMenuItem(item.Text, (_, _) => onUi(item.Run!)));
+                break;
+        }
     }
 
     /// <summary>Re-reads every toggle, after a setting changed somewhere else.</summary>

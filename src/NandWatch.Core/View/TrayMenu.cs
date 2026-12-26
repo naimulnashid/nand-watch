@@ -1,13 +1,19 @@
 namespace NandWatch.Core.View;
 
 /// <summary>What one row of a tray menu is.</summary>
-public enum TrayItemKind { Action, Toggle, Separator }
+public enum TrayItemKind { Action, Toggle, Separator, Submenu }
 
 /// <summary>
 /// One row. <c>Checked</c> is read when the menu is built and when it reopens.
+/// A submenu holds its own rows in <see cref="Items"/>, in the order given.
 /// </summary>
 public sealed record TrayItem(TrayItemKind Kind, string Text = "", Action? Run = null, Func<bool>? Checked = null)
 {
+    public IReadOnlyList<TrayItem> Items { get; init; } = [];
+
+    /// <summary>A submenu: the display options an app keeps in its tray ("Units", "Icon").</summary>
+    public static TrayItem Sub(string text, IReadOnlyList<TrayItem> items) => new(TrayItemKind.Submenu, text) { Items = items };
+
     public static TrayItem Do(string text, Action run) => new(TrayItemKind.Action, text, run);
     public static TrayItem Check(string text, Action toggle, Func<bool> isChecked) => new(TrayItemKind.Toggle, text, toggle, isChecked);
     public static readonly TrayItem Line = new(TrayItemKind.Separator);
@@ -24,7 +30,7 @@ public sealed record TrayMenuSpec(
     /// <summary>The one thing the app does on demand: "Sync now" or "Refresh now". Null if there is none.</summary>
     public (string Text, Action Run)? MainAction { get; init; }
 
-    /// <summary>Items only this app has (display options, a reset). May be empty.</summary>
+    /// <summary>Items only this app has (display options as submenus, a reset). May be empty.</summary>
     public IReadOnlyList<TrayItem> AppItems { get; init; } = [];
 
     /// <summary>Further toggles after "Start at login": auto-refresh, then notifications.</summary>

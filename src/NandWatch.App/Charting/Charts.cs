@@ -20,6 +20,9 @@ namespace NandWatch.App.Charting;
  *   ColumnChart   a value per hour, per month, per category in a fixed order
  *   RankChart     a ranking of named things: horizontal bars, largest first
  *   StackedChart  a daily value split by named thing: one band each
+ *   WeekdayChart  the average day for each day of the week: seven columns
+ *   TimeOfDayChart the average day in six four-hour blocks, beside WeekdayChart
+ *   MonthChart    the average day of each of the last twelve months, beside WeekdayChart
  *   DonutChart    shares of a whole, with the total in the centre
  *
  * Each takes values and the product's own formatters. Put one in a card whose
@@ -179,6 +182,9 @@ public sealed record TooltipDetail(IReadOnlyList<TooltipRow>? Rows = null, strin
 /// <summary>One column: the axis label, the value, and a fuller title for the tooltip ("21:00 to 22:00").</summary>
 public sealed record Column(string Label, double Value, string? Title = null);
 
+/// <summary>A column's tooltip in place of the default figure and share of the total.</summary>
+public sealed record ColumnTip(string Figure, string? Tag = null, IReadOnlyList<TooltipRow>? Rows = null, string? Note = null);
+
 /// <summary>
 /// A value per hour, per month, or per category in a fixed order: vertical
 /// bars in the accent, in the order given. Every label is shown, so give a
@@ -190,15 +196,25 @@ public sealed class ColumnChart : ChartSurface
 
     private readonly IReadOnlyList<Column> _columns;
     private readonly Func<double, string> _format, _formatTick;
-    private readonly double _total;
+    private readonly Func<int, ColumnTip>? _tip;
+    private readonly double _total, _barMax;
+    private readonly bool _everyLabel;
     private readonly List<(double X, double Width)> _bands = [];
     private Rectangle? _wash;
     private double _plotBottom;
 
-    public ColumnChart(IReadOnlyList<Column> columns, Func<double, string> format, Func<double, string>? formatTick = null, double height = 260, bool animate = true)
+    /// <param name="tip">A column's tooltip by index, where the share of the total means nothing (an average). Optional.</param>
+    /// <param name="barMax">The widest a bar may be, centred in its slot; a few columns across a full row stay columns.</param>
+    /// <param name="everyLabel">False drops labels that would touch (twelve months at half width); hours and weekdays show every one.</param>
+    public ColumnChart(
+        IReadOnlyList<Column> columns, Func<double, string> format, Func<double, string>? formatTick = null, double height = 260,
+        bool animate = true, Func<int, ColumnTip>? tip = null, double barMax = double.PositiveInfinity, bool everyLabel = true)
         : base(height, animate)
     {
+        _everyLabel = everyLabel;
         _columns = columns;
+        _tip = tip;
+        _barMax = barMax;
         _format = format;
         _formatTick = formatTick ?? format;
         _total = columns.Sum(c => c.Value);
@@ -230,14 +246,15 @@ public sealed class ColumnChart : ChartSurface
             centres.Add(x + band / 2);
             if (_columns[i].Value <= 0) continue;
             var y = Y(_columns[i].Value);
+            var width = Math.Max(1, Math.Min(band - 2 * gap, _barMax));
             layer.Children.Add(new Path
             {
-                Data = ChartKit.RoundedTop(new Rect(x + gap, y, Math.Max(1, band - 2 * gap), Math.Max(0.5, _plotBottom - y)), 5),
+                Data = ChartKit.RoundedTop(new Rect(x + (band - width) / 2, y, width, Math.Max(0.5, _plotBottom - y)), 5),
                 Fill = OnyxTheme.AccentBrush,
             });
         }
         Plot.Children.Add(layer);
-        ChartKit.CategoryLabels(Plot, [.. _columns.Select(c => c.Label)], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, plotLeft, plotRight, every: true);
+        ChartKit.CategoryLabels(Plot, [.. _columns.Select(c => c.Label)], centres, _plotBottom + ChartKit.XAxisHeight / 2 + 2, plotLeft, plotRight, every: _everyLabel);
         if (animate) ChartKit.GrowUp(layer, _plotBottom);
     }
 
@@ -254,6 +271,12 @@ public sealed class ColumnChart : ChartSurface
         Canvas.SetLeft(_wash, _bands[index].X);
         _wash.Visibility = Visibility.Visible;
         var column = _columns[index];
+        if (_tip is not null)
+        {
+            var tip = _tip(index);
+            Tooltip.Show(at, column.Title ?? column.Label, tip.Figure, tip.Tag, tip.Rows, tip.Note);
+            return;
+        }
         Tooltip.Show(at, column.Title ?? column.Label, _format(column.Value), $"{Charts.FormatShare(Charts.ShareOf(column.Value, _total))} of the total");
     }
 
@@ -261,6 +284,136 @@ public sealed class ColumnChart : ChartSurface
     {
         base.ClearHover();
         if (_wash is not null) _wash.Visibility = Visibility.Collapsed;
+    }
+}
+
+/// <summary>
+/// The average day for each day of the week: seven columns in the accent, the
+/// first day of the week first (Saturday unless the product has a setting).
+/// Each column is the mean of that weekday's recorded days
+/// (<see cref="Charts.WeekdayAverages"/>): an average, never a total. The
+/// tooltip gives the average, the total and how many days it rests on. Until
+/// every weekday has <see cref="Charts.WeekdayMinDays"/> recorded days it shows
+/// a line at the chart's height instead, so nothing moves when it fills. The
+/// card head holds the range menu, or, on a card without one, the busiest day
+/// (<see cref="Callout"/>). Half width beside <see cref="TimeOfDayChart"/>.
+/// The same chart as the web's WeekdayChart.
+/// </summary>
+public static class WeekdayChart
+{
+    /// <param name="days">The range the card shows, one point per calendar day: <see cref="Charts.FillDays"/>.</param>
+    public static FrameworkElement Create(
+        IEnumerable<DayPoint> days, Func<double, string> format, Func<double, string>? formatTick = null,
+        int weekStart = 6, double height = Charts.WeekdayHeight, bool animate = true)
+    {
+        var week = Charts.WeekdayAverages(days, weekStart);
+        if (!week.Enough)
+        {
+            return AverageColumns.Empty(
+                $"Each day of the week needs {(Charts.WeekdayMinDays == 1 ? "a recorded day" : $"{Charts.WeekdayMinDays} recorded days")} to compare; this range has {week.RecordedDays} recorded {(week.RecordedDays == 1 ? "day" : "days")}.",
+                height);
+        }
+        return AverageColumns.Plot(
+            [.. week.Columns.Select(c => (c.Label, c.Name, c.Average, c.Total, $"From {Charts.WeekdayCount(c)}"))],
+            format, formatTick, height, animate);
+    }
+
+    /// <summary>The card's callout: "Busiest day Monday · 3h 12m". Null when there is nothing to call out.</summary>
+    public static string? Callout(IEnumerable<DayPoint> days, Func<double, string> format, int weekStart = 6)
+    {
+        var week = Charts.WeekdayAverages(days, weekStart);
+        return week.Enough && week.Busiest is { } b ? $"Busiest day {b.Name} · {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>
+/// The average day split into six blocks of four hours: which part of the day
+/// carries the most. The weekday chart's partner, half width beside it, with
+/// the same height, bars and tooltip. Every block is divided by the recorded
+/// days (<see cref="Charts.TimeOfDayAverages"/>), so the six add up to the
+/// average day. The same chart as the web's TimeOfDayChart.
+/// </summary>
+public static class TimeOfDayChart
+{
+    /// <param name="days">One entry per calendar day of the range, its 24 hours, or null hours when nothing was recorded.</param>
+    public static FrameworkElement Create(
+        IEnumerable<HourDay> days, Func<double, string> format, Func<double, string>? formatTick = null,
+        double height = Charts.WeekdayHeight, bool animate = true)
+    {
+        var day = Charts.TimeOfDayAverages(days);
+        var n = day.RecordedDays;
+        if (!day.Enough)
+        {
+            return AverageColumns.Empty(
+                $"The time of day needs {Charts.TimeOfDayMinDays} recorded days to compare; this range has {n} recorded {(n == 1 ? "day" : "days")}.",
+                height);
+        }
+        var from = $"From {n} {(n == 1 ? "day" : "days")}";
+        return AverageColumns.Plot([.. day.Blocks.Select(b => (b.Label, b.Title, b.Average, b.Total, from))], format, formatTick, height, animate);
+    }
+
+    /// <summary>The card's callout: "Busiest 20:00 · 1h 5m", the block's first hour, short enough for a half-width head. Null when there is nothing to call out.</summary>
+    public static string? Callout(IEnumerable<HourDay> days, Func<double, string> format)
+    {
+        var day = Charts.TimeOfDayAverages(days);
+        return day.Enough && day.Busiest is { } b ? $"Busiest {b.Label}:00 · {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>
+/// The average day of each of the last twelve months, the weekday chart's
+/// partner where the page already has an hour-of-day chart. An average per
+/// recorded day, never a total (the current month is partial); the tooltip
+/// gives the total. A month with no recorded day draws no bar. No range menu:
+/// the card head shows <see cref="Callout"/>. The same chart as the web's MonthChart.
+/// </summary>
+public static class MonthChart
+{
+    /// <param name="days">Every recorded day, all history: <see cref="Charts.FillDays"/>.</param>
+    public static FrameworkElement Create(
+        IEnumerable<DayPoint> days, Func<double, string> format, Func<double, string>? formatTick = null,
+        double height = Charts.WeekdayHeight, bool animate = true)
+    {
+        var year = Charts.MonthAverages(days);
+        if (!year.Enough)
+        {
+            var n = year.Columns.Count(c => c.Days > 0);
+            return AverageColumns.Empty($"Months need {Charts.MonthMin} with recorded days to compare; there {(n == 1 ? "is" : "are")} {n} so far.", height);
+        }
+        return AverageColumns.Plot(
+            [.. year.Columns.Select(c => (c.Label, c.Title, c.Average, c.Total, $"From {c.Days} {(c.Days == 1 ? "day" : "days")}"))],
+            format, formatTick, height, animate, everyLabel: false);
+    }
+
+    /// <summary>The card's callout: "Busiest November · 2.4 GB". Null when there is nothing to call out.</summary>
+    public static string? Callout(IEnumerable<DayPoint> days, Func<double, string> format)
+    {
+        var year = Charts.MonthAverages(days);
+        return year.Enough && year.Busiest is { } b ? $"Busiest {b.Title[..b.Title.IndexOf(' ')]} · {format(b.Average!.Value)}" : null;
+    }
+}
+
+/// <summary>The plot both average charts draw, and their not-enough-days line at the chart's height.</summary>
+internal static class AverageColumns
+{
+    public static ColumnChart Plot(
+        IReadOnlyList<(string Label, string Title, double? Average, double Total, string From)> columns,
+        Func<double, string> format, Func<double, string>? formatTick, double height, bool animate, bool everyLabel = true) =>
+        new([.. columns.Select(c => new Column(c.Label, c.Average ?? 0, c.Title))], format, formatTick, height, animate, i =>
+        {
+            var c = columns[i];
+            return new ColumnTip(format(c.Average ?? 0), "average", [new TooltipRow("Total", format(c.Total))], c.From);
+        }, Charts.WeekdayBarMax, everyLabel);
+
+    public static FrameworkElement Empty(string text, double height)
+    {
+        var empty = new Grid { Height = height };
+        var line = OnyxText.Of(text, TextStyle.Small, OnyxTheme.TextDimBrush, wrap: true);
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        line.VerticalAlignment = VerticalAlignment.Center;
+        line.TextAlignment = TextAlignment.Center;
+        empty.Children.Add(line);
+        return empty;
     }
 }
 
@@ -359,20 +512,10 @@ public sealed class RankChart : ChartSurface
             var first = _splitLabels is null ? bar.Value : bar.Split?.First ?? bar.Value;
             var second = _splitLabels is null ? 0 : bar.Split?.Second ?? 0;
             var firstW = Math.Max(0, X(first) - plotLeft);
-            var secondW = Math.Max(0, X(first + second) - X(first));
-            // The radius goes on the half that ends the bar.
-            if (firstW > 0)
-                layer.Children.Add(new Path
-                {
-                    Data = ChartKit.RoundedRight(new Rect(plotLeft, centre - barH / 2, firstW, barH), secondW > 0 ? 0 : 6),
-                    Fill = new SolidColorBrush(color),
-                });
-            if (secondW > 0)
-                layer.Children.Add(new Path
-                {
-                    Data = ChartKit.RoundedRight(new Rect(plotLeft + firstW, centre - barH / 2, secondW, barH), 6),
-                    Fill = new SolidColorBrush(OnyxTheme.Tint(color)),
-                });
+            var wholeW = Math.Max(0, X(first + second) - plotLeft);
+            var halves = ChartKit.SplitBar(new Rect(plotLeft, centre - barH / 2, wholeW, barH), firstW, 6, up: false);
+            if (halves.First is { } one) layer.Children.Add(new Path { Data = one, Fill = new SolidColorBrush(color) });
+            if (halves.Second is { } two) layer.Children.Add(new Path { Data = two, Fill = new SolidColorBrush(OnyxTheme.Tint(color)) });
         }
         Plot.Children.Add(layer);
         if (animate) ChartKit.GrowRight(layer, plotLeft);
@@ -662,6 +805,13 @@ public sealed class DonutChart : ChartSurface
         return _angles.FindIndex(a => deg >= a.From && deg < a.To);
     }
 
+    /// <summary>
+    /// Raised with the hovered slice's index, or -1 when the pointer leaves
+    /// the ring, so the legend beside it fades in step (rulebook: components,
+    /// "Donut").
+    /// </summary>
+    public event Action<int>? Hovered;
+
     /// <summary>Fades every slice but one: call it from a legend row's hover with that row's index, or -1 to clear.</summary>
     public void Highlight(int index)
     {
@@ -682,6 +832,7 @@ public sealed class DonutChart : ChartSurface
         {
             _hovered = index;
             Highlight(index);
+            Hovered?.Invoke(index);
             ProtectedCursor = _open is not null && slice.HasPage ? InputSystemCursor.Create(InputSystemCursorShape.Hand) : null;
         }
         Tooltip.Show(at, slice.Name, Charts.FormatShare(slice.Share), _format(slice.Value),
@@ -694,5 +845,6 @@ public sealed class DonutChart : ChartSurface
         _hovered = -1;
         ProtectedCursor = null;
         Highlight(-1);
+        Hovered?.Invoke(-1);
     }
 }
