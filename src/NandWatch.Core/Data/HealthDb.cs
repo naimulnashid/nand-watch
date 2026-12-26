@@ -190,22 +190,51 @@ public static class HealthDb
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(backupPath))!);
-            var tmp = backupPath + ".tmp";
-            if (File.Exists(tmp)) File.Delete(tmp);
-            using (var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tmp, Pooling = false }.ToString()))
-            {
-                dest.Open();
-                conn.BackupDatabase(dest);
-                Exec(dest, "PRAGMA journal_mode = DELETE;");
-            }
-            File.Move(tmp, backupPath, overwrite: true);
+            if (Shorter(conn, backupPath) is { } why) return "failed: kept the existing backup, " + why;
+            CopyTo(conn, backupPath);
             SetMeta(conn, "last_backup_utc", Iso(at));
             return "ok";
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
             return "failed: " + ex.Message;
+        }
+    }
+
+    /// <summary>One consistent file at <paramref name="path"/>, whole or not there at all. Throws on failure.</summary>
+    internal static void CopyTo(SqliteConnection conn, string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var tmp = path + ".tmp";
+        if (File.Exists(tmp)) File.Delete(tmp);
+        using (var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tmp, Pooling = false }.ToString()))
+        {
+            dest.Open();
+            conn.BackupDatabase(dest);
+            Exec(dest, "PRAGMA journal_mode = DELETE;");
+        }
+        File.Move(tmp, path, overwrite: true);
+    }
+
+    /// <summary>
+    /// Why this database must not replace that backup, or null when it may.
+    /// History only grows (every run is kept), so one holding far fewer runs is
+    /// a fresh start, not a newer copy. A tenth is slack.
+    /// </summary>
+    private static string? Shorter(SqliteConnection conn, string backupPath)
+    {
+        if (!File.Exists(backupPath)) return null;
+        const string count = "SELECT COUNT(*) FROM runs;";
+        try
+        {
+            using var old = OpenRead(backupPath);
+            long had = Scalar<long>(old, count), has = Scalar<long>(conn, count);
+            return has < had * 0.9 ? $"which holds {had} runs against {has} here" : null;
+        }
+        catch (SqliteException)
+        {
+            // A backup that cannot be read protects nothing.
+            return null;
         }
     }
 

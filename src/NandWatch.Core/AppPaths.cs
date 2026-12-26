@@ -48,7 +48,14 @@ public static class AppPaths
         ? Path.GetFullPath(file)
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NAND Watch", "rst", "rst-health.json");
 
-    public static string DatabasePath(string dataDir) => Path.Combine(dataDir, "live", "nand-watch.db");
+    /// <summary>
+    /// The working database. In <c>live\</c> unless <c>nandwatch move-live</c>
+    /// put it elsewhere; throws an IOException when the setting cannot be read.
+    /// </summary>
+    public static string DatabasePath(string dataDir) =>
+        Path.Combine(HistorySettings.Load(dataDir).LiveDir is { } live && !string.IsNullOrWhiteSpace(live) ? Path.GetFullPath(live.Trim()) : DefaultLiveDir(dataDir), "nand-watch.db");
+
+    public static string DefaultLiveDir(string dataDir) => Path.Combine(dataDir, "live");
 
     /// <summary>
     /// The restore source. Written with SQLite's backup API, so it is one

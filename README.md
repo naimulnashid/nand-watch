@@ -126,6 +126,17 @@ is `D:\PersistentData\nand-watch`; choose another with `-DataDir`. If that
 drive does not exist, or is the Windows drive, nothing is set and the app
 asks for a folder when it first opens.
 
+The working database is in the data folder's `live` folder. If a cloud client
+syncs the data folder, move that database out of its sight and leave the
+backup to be synced (exit the app first, tray icon included):
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\NAND Watch\cli\nandwatch.exe" move-live D:\NandWatchLive
+```
+
+If the working database is ever missing, the next collection restores it from
+the backup.
+
 **Uninstall** from Installed apps, or with `Install.ps1 -Uninstall`. The
 history in the data folder is never deleted; `-RemoveData` also removes
 `%LOCALAPPDATA%\NAND Watch` (the pointer to the data folder, the settings
@@ -137,7 +148,8 @@ where it stopped.
 
 ## Configuration
 
-No configuration file to edit. The installer (or the app's first-run screen)
+No configuration file to edit. `settings.json` in the data folder names the
+working database's folder once `move-live` has been used. The installer (or the app's first-run screen)
 writes `%LOCALAPPDATA%\NAND Watch\location.json`, which names the data
 folder; the app's settings are in `app-settings.json` beside it. Two
 environment variables override the folders, for trying things on an invented
@@ -169,6 +181,7 @@ $nw = "$env:LOCALAPPDATA\Programs\NAND Watch\cli\nandwatch.exe"
 & $nw stats --days 30    # a longer daily line
 & $nw collect            # collect now, as the hourly task does
 & $nw where              # where the data, backup and logs are
+& $nw move-live D:\NandWatchLive   # keep the working database there; --default puts it back
 & $nw read               # decode every drive's health log now
 & $nw probe              # how each drive can be read on this PC
 & $nw alerts             # the alerts raised, newest first
@@ -237,8 +250,8 @@ flowchart LR
   R[Optional RST reader, SYSTEM, daily] -->|Get Log Page only| D
   R --> F[(Report file)]
   F --> C
-  C --> DB[(History: SQLite, data folder)]
-  DB -->|once a day| B[(Backup: one file)]
+  C --> DB[(History: SQLite)]
+  DB -->|once a day| B[(Backup: one file, data folder)]
   DB --> A[NandWatch.exe, the app]
   CLI[nandwatch] --> DB
 ```

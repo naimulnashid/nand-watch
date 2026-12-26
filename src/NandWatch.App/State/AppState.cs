@@ -29,7 +29,18 @@ public sealed class AppState : IDisposable
 
     public string? DataDir { get; private set; }
 
-    public string? DatabasePath => DataDir is null ? null : AppPaths.DatabasePath(DataDir);
+    public string? DatabasePath => DataDir is null ? null : DatabaseIn(DataDir);
+
+    /// <summary>
+    /// For showing and reading only: when the folder's setting cannot be read,
+    /// the default path, where a page finds no history. The collector asks
+    /// <see cref="LiveFolder.Open"/>, which refuses to guess.
+    /// </summary>
+    public static string DatabaseIn(string dataDir)
+    {
+        try { return AppPaths.DatabasePath(dataDir); }
+        catch (IOException) { return Path.Combine(AppPaths.DefaultLiveDir(dataDir), "nand-watch.db"); }
+    }
 
     /// <summary>The history has at least one reading.</summary>
     public bool HasData { get; private set; }

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NandWatch.App.Controls;
+using NandWatch.App.State;
 using NandWatch.App.Theme;
 using NandWatch.Core;
 using NandWatch.Core.Data;
@@ -255,7 +256,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
             }
             stack.Children.Add(grid);
         }
-        Row("History", AppPaths.DatabasePath(dataDir), Path.GetDirectoryName(AppPaths.DatabasePath(dataDir)));
+        var database = AppState.DatabaseIn(dataDir);
+        Row("History", database, Path.GetDirectoryName(database));
         Row("Backup", AppPaths.BackupPath(dataDir), dataDir);
         Row("Collector log", Path.Combine(AppPaths.LogsDir, "collector.log"), AppPaths.LogsDir);
         return stack;

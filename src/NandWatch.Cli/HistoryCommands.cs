@@ -37,6 +37,23 @@ internal static class HistoryCommands
         return 0;
     }
 
+    public static int MoveLive(string[] args)
+    {
+        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}.");
+        var toDefault = Program.Flag(args, "default");
+        if (args.Length != 1 || (!toDefault && args[0].StartsWith("--", StringComparison.Ordinal))) throw new ArgumentException("Usage: nandwatch move-live <folder> | --default");
+        // An open window or tray would go on watching the old file. Names match
+        // in any case, so this command (nandwatch.exe) finds itself.
+        var demo = Environment.GetEnvironmentVariable(AppPaths.DataDirVariable) is { Length: > 0 };
+        if (!demo && System.Diagnostics.Process.GetProcessesByName("NandWatch").Any(p => p.Id != Environment.ProcessId))
+            throw new InvalidOperationException("NAND Watch is running. Exit it (tray icon included), then try again.");
+        var (from, to) = LiveFolder.Move(dataDir, toDefault ? null : args[0], AppPaths.AllowSystemDrive);
+        Console.WriteLine($"Database         {to} (every row matches)");
+        Console.WriteLine($"Old copy         {from}");
+        Console.WriteLine("The old copy is no longer used. Delete it once the next collection has run.");
+        return 0;
+    }
+
     public static int Alerts(string[] args)
     {
         var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}.");

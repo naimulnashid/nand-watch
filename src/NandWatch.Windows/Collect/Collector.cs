@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using NandWatch.Core;
@@ -62,7 +61,7 @@ public static class Collector
 
         // One run at a time per data folder: the hourly task, sign-in, the
         // app's Sync now and the CLI can all start one.
-        using var mutex = new Mutex(false, MutexName(dataDir));
+        using var mutex = new Mutex(false, LiveFolder.MutexName(dataDir));
         bool owned;
         try { owned = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
         catch (AbandonedMutexException) { owned = true; }
@@ -93,7 +92,14 @@ public static class Collector
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
         var notes = new List<string>();
-        using var conn = HealthDb.Open(AppPaths.DatabasePath(dataDir), AppPaths.AllowSystemDrive);
+        SqliteConnection opened;
+        try { opened = LiveFolder.Open(dataDir, AppPaths.AllowSystemDrive, notes.Add); }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // There is no history to record the failure in: the log is all there is.
+            return new CollectResult(1, "failed", 0, null, clock.ElapsedMilliseconds, [ex.Message]);
+        }
+        using var conn = opened;
         if (options.RetryRefused) notes.Add($"Forgot {HealthDb.ClearRefusals(conn)} remembered refusal(s).");
         var runId = HealthDb.StartRun(conn, options.Trigger, now);
         var alerts = new List<Alert>();
@@ -374,12 +380,6 @@ public static class Collector
         }
         else notes.Add($"{drive.Model}: {request} not read this time (device: {device.Detail}; adapter: {adapter.Detail}).");
         return null;
-    }
-
-    private static string MutexName(string dataDir)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(dataDir).ToUpperInvariant()));
-        return @"Local\NandWatch.Collector-" + Convert.ToHexString(hash, 0, 8);
     }
 
     /// <summary>
