@@ -86,7 +86,8 @@ try {
   $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   $run = (Get-ItemProperty -Path $runKey -Name 'NAND Watch' -ErrorAction SilentlyContinue).'NAND Watch'
   if ($run -and $run.IndexOf($app, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Remove-ItemProperty -Path $runKey -Name 'NAND Watch' }
-  if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+  # .new and .old are what an update that was cut off leaves beside it.
+  foreach ($folder in $target, "$target.new", "$target.old") { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
 
   $dataDir = $null
   $location = Join-Path $localDir 'location.json'

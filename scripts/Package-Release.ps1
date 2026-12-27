@@ -12,7 +12,8 @@
     cli\                     nandwatch.exe, the command line
     rst\                     NandWatchRstReader.exe, the optional Intel RST
                              reader (installed only with -RstReader)
-    Install.ps1, Uninstall.ps1, Register-Tasks.ps1, Register-RstReader.ps1
+    Install.ps1, InstallSwap.ps1, Uninstall.ps1, Register-Tasks.ps1,
+    Register-RstReader.ps1
     LICENSE, THIRD-PARTY-NOTICES.md (CrystalDiskInfo's notice must ship)
 
   then zips the folder as artifacts\NandWatch-<version>-win-x64.zip and
@@ -75,7 +76,7 @@ if (-not (Test-Path (Join-Path $app 'NandWatch.pri'))) {
   throw 'The published build has no NandWatch.pri, so it would crash at startup. Check EnableMsixTooling in NandWatch.App.csproj.'
 }
 
-foreach ($script in 'Install.ps1', 'Uninstall.ps1', 'Register-Tasks.ps1', 'Register-RstReader.ps1') {
+foreach ($script in 'Install.ps1', 'InstallSwap.ps1', 'Uninstall.ps1', 'Register-Tasks.ps1', 'Register-RstReader.ps1') {
   Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $staging $script)
 }
 foreach ($doc in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {

@@ -14,7 +14,8 @@
      Windows file names ignore case, so its nandwatch.exe, .dll, .deps.json
      and .runtimeconfig.json would replace the app's NandWatch ones. A running
      app is closed and a collection in flight is waited for, both found by the
-     path they run from, never by name.
+     path they run from, never by name. If the update fails, the version
+     installed before stays, and the app is started again if it was running.
   2. Adds "NAND Watch" to the Start menu and to Settings -> Apps -> Installed
      apps (per user), with Uninstall.ps1 copied into the program folder as its
      uninstall command, so it can be removed without this repo.
@@ -54,6 +55,7 @@ param(
   [switch]$RstReader
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'InstallSwap.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $target = Join-Path $env:LOCALAPPDATA 'Programs\NAND Watch'
@@ -122,32 +124,42 @@ if (-not (Test-Path (Join-Path $staging 'NandWatch.pri'))) {
 }
 
 # The app is closed and a collection in flight (under a second) is waited
-# for, each found by the path it runs from.
-Get-Process NandWatch -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -and ($_.Path -ieq $app) } |
-  ForEach-Object {
-    Write-Host "Closing the running app (PID $($_.Id))"
-    Stop-Process -Id $_.Id -Force
-    $_.WaitForExit(5000) | Out-Null
-  }
-Get-Process NandWatchCollector -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -and ($_.Path -ieq $collector) } |
-  ForEach-Object { $_.WaitForExit(30000) | Out-Null }
+# for, each found by the path it runs from. Says what it closed: 'tray', and
+# 'window' for one that was open without a tray that stays.
+function Stop-Installed {
+  $lines = @{}
+  Get-CimInstance Win32_Process -Filter "Name='NandWatch.exe'" -ErrorAction SilentlyContinue | ForEach-Object { $lines[[int]$_.ProcessId] = $_.CommandLine }
+  Get-Process NandWatch -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and ($_.Path -ieq $app) } |
+    ForEach-Object {
+      Write-Host "Closing the running app (PID $($_.Id))"
+      Stop-Process -Id $_.Id -Force
+      $_.WaitForExit(5000) | Out-Null
+      if ($lines[$_.Id] -like '*--tray*') { 'tray' } else { 'window' }
+    }
+  Get-Process NandWatchCollector -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and ($_.Path -ieq $collector) } |
+    ForEach-Object { $_.WaitForExit(30000) | Out-Null }
+}
 
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $staging '*') $target -Recurse -Force
-New-Item -ItemType Directory -Force $cliDir | Out-Null
-Copy-Item (Join-Path $cliStaging '*') $cliDir -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $target 'Uninstall.ps1') -Force
-Copy-Item (Join-Path $PSScriptRoot 'Register-Tasks.ps1') (Join-Path $target 'Register-Tasks.ps1') -Force
-# The uninstall needs it to remove the RST reader, from the program folder.
-Copy-Item (Join-Path $PSScriptRoot 'Register-RstReader.ps1') (Join-Path $target 'Register-RstReader.ps1') -Force
-# Explorer marks every file it extracts from a downloaded zip as downloaded,
-# and SmartScreen then stops the app at each launch. Running this script is
-# the decision to install it, as it is for any installer: clear the mark on
-# the installed copy only.
-if ($packaged) { Get-ChildItem $target -Recurse -File | Unblock-File }
+Install-Folder -Folder $target -Fill {
+  param($into)
+  Copy-Item (Join-Path $staging '*') $into -Recurse -Force
+  $intoCli = Join-Path $into 'cli'
+  New-Item -ItemType Directory -Force $intoCli | Out-Null
+  Copy-Item (Join-Path $cliStaging '*') $intoCli -Recurse -Force
+  # The uninstall needs the last one to remove the RST reader, from the program folder.
+  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1', 'Register-RstReader.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
+  # Explorer marks every file it extracts from a downloaded zip as downloaded,
+  # and SmartScreen then stops the app at each launch. Running this script is
+  # the decision to install it, as it is for any installer: clear the mark on
+  # the installed copy only.
+  if ($packaged) { Get-ChildItem $into -Recurse -File | Unblock-File }
+} -Stop { Stop-Installed } -Restart {
+  param([string[]]$names)
+  if ($names -contains 'tray') { Start-Process -FilePath $app -ArgumentList '--tray' -WorkingDirectory $target }
+  if ($names -contains 'window') { Start-Process -FilePath $app -WorkingDirectory $target }
+}
 
 # ---- 2. Start menu and Installed apps -------------------------------------------
 $shell = New-Object -ComObject WScript.Shell
