@@ -129,6 +129,7 @@ public sealed class MainWindow : Window
     {
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         PaintCaptionButtons();
+        _themeShown?.Invoke();
         UpdateChrome();
         Rebuild(keepScroll: true);
     }
@@ -140,7 +141,7 @@ public sealed class MainWindow : Window
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
         bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.CanvasBrush.Color);
+        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.TopbarBrush.Color);
         bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
         bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
         bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
@@ -222,7 +223,7 @@ public sealed class MainWindow : Window
         Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         // Title bar: draggable, the app's mark and name, room for the caption buttons.
-        var titleBar = new Grid { Background = OnyxTheme.CanvasBrush, Padding = new Thickness(16, 0, 150, 0) };
+        var titleBar = new Grid { Background = OnyxTheme.TopbarBrush, Padding = new Thickness(16, 0, 150, 0) };
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(new Image { Width = 16, Height = 16, Source = new BitmapImage(new Uri("ms-appx:///Assets/app-icon.png")) });
         title.Children.Add(Ui.Text("NAND Watch", TextStyle.Caption, 500, OnyxTheme.TextFaintBrush, selectable: false));
@@ -379,6 +380,7 @@ public sealed class MainWindow : Window
             tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
             tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
+            OnyxCursor.Hand(tab);
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;
             nav.Children.Add(tab);
@@ -386,10 +388,33 @@ public sealed class MainWindow : Window
         grid.Children.Add(nav);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        // Right to left, as the rulebook orders a top bar (ui, "Navigation" 4):
+        // settings, the theme toggle, a thin divider, the primary action.
         right.Children.Add(_sync);
+        right.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(4, 0, 4, 0), Background = OnyxTheme.BorderStrongBrush, VerticalAlignment = VerticalAlignment.Center });
+        right.Children.Add(ThemeButton());
         right.Children.Add(SettingsButton());
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
+
+        // Two rows when one is too narrow, the right group still at the right:
+        // decided by what the bar holds, not by a width (rulebook: ui, "Navigation" 7).
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Fit()
+        {
+            if (grid.ActualWidth <= 0) return;
+            static double Natural(StackPanel group) => group.Children.Sum(c => c.DesiredSize.Width) + group.Spacing * (group.Children.Count - 1);
+            var two = Natural(nav) + grid.ColumnSpacing + Natural(right) > grid.ActualWidth;
+            Grid.SetRow(right, two ? 1 : 0);
+            Grid.SetColumn(right, two ? 0 : 1);
+            Grid.SetColumnSpan(right, two ? 2 : 1);
+            // Both columns are its own then: beside an empty second one, the gap between them pushed the row past the edge.
+            Grid.SetColumnSpan(nav, two ? 2 : 1);
+            grid.RowSpacing = two ? 8 : 0;
+        }
+        grid.SizeChanged += (_, _) => Fit();
+        _sync.SizeChanged += (_, _) => Fit();
 
         return new Border
         {
@@ -427,6 +452,7 @@ public sealed class MainWindow : Window
         button.PointerExited += (_, _) => { if (!_syncing) _syncText.Foreground = OnyxTheme.TextDimBrush; };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Sync now: read every drive and write the backup");
         ToolTipService.SetToolTip(button, Ui.TipContent("Read every drive now, as the hourly task does, and write the backup. It takes well under a second."));
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) => await SyncNowAsync();
         return button;
     }
@@ -514,11 +540,38 @@ public sealed class MainWindow : Window
         _zoomTimer.Start();
     }
 
-    private Button SettingsButton()
+    /// <summary>
+    /// Dark or light in one click, no menu (rulebook: ui, "Navigation" 4). From
+    /// "Use Windows setting" a click picks the opposite of what is shown and
+    /// stops following Windows; Settings, Theme turns that back on.
+    /// </summary>
+    private Button ThemeButton()
+    {
+        var icon = new FontIcon { FontSize = 16, Foreground = OnyxTheme.TextDimBrush };
+        var button = RoundButton(icon);
+        void Show()
+        {
+            // The theme a click switches TO: a sun on dark, a moon on light.
+            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
+            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, name);
+        }
+        Show();
+        _themeShown = Show;
+        button.Click += (_, _) => SetTheme(OnyxTheme.IsLight ? "dark" : "light");
+        return button;
+    }
+
+    /// <summary>Updates the theme button after any theme change, Settings' included.</summary>
+    private Action? _themeShown;
+
+    /// <summary>The top bar's round icon button.</summary>
+    private static Button RoundButton(FontIcon icon)
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "\uE713", FontSize = 16, Foreground = OnyxTheme.TextDimBrush },
+            Content = icon,
             Width = 34,
             Height = 34,
             Padding = new Thickness(0),
@@ -529,6 +582,12 @@ public sealed class MainWindow : Window
         };
         button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
+        return OnyxCursor.Hand(button);
+    }
+
+    private Button SettingsButton()
+    {
+        var button = RoundButton(new FontIcon { Glyph = "\uE713", FontSize = 16, Foreground = OnyxTheme.TextDimBrush });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };

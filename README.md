@@ -86,7 +86,7 @@ when the app changes. Each shows in the theme your GitHub is set to.
   health log once a day (see [Intel RST](#intel-rst)).
 - **A daily backup** of the history as one self-contained file, in a folder a
   cloud client can sync, so the history outlives a Windows reset.
-- **Dark, light or Windows' theme**, zoom with Ctrl+Plus and Ctrl+Minus, an
+- **Dark or light in one click, or Windows' theme**, zoom with Ctrl+Plus and Ctrl+Minus, an
   optional tray icon, pages that refresh when a reading lands.
 - **A command line** (`nandwatch`) for the history and for diagnostics:
   `probe` reports how each drive can be read on this PC; `read` decodes one
