@@ -351,7 +351,8 @@ public sealed class MainWindow : Window
         {
             Margin = new Thickness(0, 54, 0, 0),
             Padding = new Thickness(0, 22, 0, 0),
-            BorderBrush = OnyxTheme.BorderBrush,
+            // The strong one: straight on the light page, the card border is 1.01:1, unseen.
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = grid,
         };
