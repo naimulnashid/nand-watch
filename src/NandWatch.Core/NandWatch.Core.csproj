@@ -5,6 +5,8 @@
          touches Windows is in NandWatch.Windows. -->
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>NandWatch.Core</RootNamespace>
+    <!-- LibraryImport writes unsafe code (View/SingleInstance.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

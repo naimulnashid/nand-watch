@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using NandWatch.App.State;
+using NandWatch.Core.View;
 
 namespace NandWatch.App;
 
@@ -15,16 +16,14 @@ namespace NandWatch.App;
 /// </summary>
 public sealed class App : Application, IXamlMetadataProvider
 {
-    private static App? _instance;
-    private static DispatcherQueue? _ui;
-
+    private readonly SingleInstance _single;
     private readonly Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider _controls = new();
     private MainWindow? _window;
     private AppState? _state;
 
-    public App()
+    public App(SingleInstance single)
     {
-        _instance = this;
+        _single = single;
         RequestedTheme = ApplicationTheme.Dark;
     }
 
@@ -35,21 +34,20 @@ public sealed class App : Application, IXamlMetadataProvider
     public XmlnsDefinition[] GetXmlnsDefinitions() => _controls.GetXmlnsDefinitions();
 
     /// <summary>
-    /// A second launch was redirected here: the tray's Exit
+    /// A second launch was handed over: the tray's Exit
     /// (<c>--exit</c>), or else someone asking for the window.
     /// </summary>
-    internal static void OnRedirected(string? arguments) => _ui?.TryEnqueue(() =>
+    private void Requested(string arguments)
     {
-        if (_instance is not { _window: { } window } app) return;
-        var exit = (arguments ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("--exit", StringComparer.OrdinalIgnoreCase);
-        if (exit) app.Quit();
-        else window.ShowAndActivate();
-    });
+        var exit = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("--exit", StringComparer.OrdinalIgnoreCase);
+        if (exit) Quit();
+        else _window!.ShowAndActivate();
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Resources.MergedDictionaries.Add(new XamlControlsResources());
-        _ui = DispatcherQueue.GetForCurrentThread();
+        var ui = DispatcherQueue.GetForCurrentThread();
         var settings = UiSettings.Load();
         _state = new AppState();
         _window = new MainWindow(_state, settings, QuitAll);
@@ -70,6 +68,8 @@ public sealed class App : Application, IXamlMetadataProvider
         _window.OpenMaximized();
         // A reading when the app opens (the owner's decision), then the pages.
         _ = _window.ReadOnOpenAsync();
+        // Last: a launch handed over needs the window to show.
+        _single.Serve(action => ui.TryEnqueue(() => action()), Requested, action => ui.TryEnqueue(DispatcherQueuePriority.Low, () => action()));
     }
 
     /// <summary>

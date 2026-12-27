@@ -1,9 +1,7 @@
-using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.Windows.AppLifecycle;
 using NandWatch.App.State;
-using Windows.ApplicationModel.Activation;
+using NandWatch.Core.View;
 
 namespace NandWatch.App;
 
@@ -24,9 +22,6 @@ namespace NandWatch.App;
 /// </remarks>
 public static class Program
 {
-    [DllImport("user32.dll")]
-    private static extern bool AllowSetForegroundWindow(int processId);
-
     [STAThread]
     public static int Main(string[] args)
     {
@@ -36,26 +31,15 @@ public static class Program
 
     private static int WindowMain(string[] args)
     {
-        var instance = AppInstance.FindOrRegisterForKey(InstanceKey());
-        if (!instance.IsCurrent)
-        {
-            // This process was started by the user, so it may bring a window
-            // forward; the one it hands over to may not, unless told it can
-            // (-1: any process).
-            AllowSetForegroundWindow(-1);
-            instance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs()).AsTask().Wait();
-            return 0;
-        }
+        if (SingleInstance.Claim(InstanceKey(), string.Join(' ', args), Log) is not { } instance) return 0;
         // The tray's Exit, with no window to close.
         if (args.Contains("--exit", StringComparer.OrdinalIgnoreCase)) return 0;
-
-        instance.Activated += (_, e) => App.OnRedirected(e.Data is ILaunchActivatedEventArgs launch ? launch.Arguments : null);
 
         Application.Start(callback =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App();
+            _ = new App(instance);
         });
         return 0;
     }
@@ -63,14 +47,28 @@ public static class Program
     private static int TrayMain(string[] args)
     {
         // One tray per data folder; a second has nothing to add.
-        var instance = AppInstance.FindOrRegisterForKey(InstanceKey() + ".Tray");
-        if (!instance.IsCurrent) return 0;
+        if (SingleInstance.Claim(InstanceKey() + ".Tray", "", Log) is not { } instance) return 0;
+        instance.Serve(_ => Task.CompletedTask);
 
         var ui = DispatcherQueueController.CreateOnCurrentThread().DispatcherQueue;
         SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(ui));
         _ = new TrayProcess(ui, forWindow: args.Contains("--for-window", StringComparer.OrdinalIgnoreCase));
         ui.RunEventLoop();
         return 0;
+    }
+
+    /// <summary>One line in the app's log. Never throws.</summary>
+    private static void Log(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(Core.AppPaths.LogsDir);
+            File.AppendAllText(Path.Combine(Core.AppPaths.LogsDir, "app.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A log that cannot be written is not worth a crash.
+        }
     }
 
     /// <summary>
