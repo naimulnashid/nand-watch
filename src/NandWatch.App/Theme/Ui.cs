@@ -279,11 +279,11 @@ public static class Ui
         return chip;
     }
 
-    /// <summary>A thin share bar: the track, and a fill in the given colour.</summary>
-    public static Grid ShareBar(double fraction, Brush fill, double height = 6, int delayMs = 0)
+    /// <summary>A thin share bar: a fill in the given colour on its dim track. Anything above zero shows at least a dot.</summary>
+    public static Grid ShareBar(double fraction, Brush fill, Brush track, double height = 6, int delayMs = 0)
     {
         var grid = new Grid { Height = height, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Border { Background = OnyxTheme.SurfaceInsetBrush, CornerRadius = new CornerRadius(height / 2) });
+        grid.Children.Add(new Border { Background = track, CornerRadius = new CornerRadius(height / 2) });
         var bar = new Border
         {
             Background = fill,
@@ -291,7 +291,7 @@ public static class Ui
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         grid.Children.Add(bar);
-        grid.SizeChanged += (_, e) => bar.Width = Math.Max(0, Math.Min(1, fraction)) * e.NewSize.Width;
+        grid.SizeChanged += (_, e) => bar.Width = fraction <= 0 ? 0 : Math.Max(height, Math.Min(1, fraction) * e.NewSize.Width);
         GrowX(bar, 700, delayMs);
         return grid;
     }
@@ -434,9 +434,47 @@ public static class Ui
         return OnyxTheme.Mix(ground, Color.FromArgb(255, hover.R, hover.G, hover.B), hover.A / 255.0);
     }
 
-    /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>
-    public static Button Button(object content, bool primary = false, Thickness? padding = null)
+    /// <summary>A one-line text field, as the pager's page box: the edge turns accent while it has the keyboard.</summary>
+    public static TextBox Field(string name, string text, string placeholder)
     {
+        var box = new TextBox
+        {
+            Text = text,
+            PlaceholderText = placeholder,
+            Padding = new Thickness(12, 9, 12, 9),
+            FontFamily = OnyxFonts.Sans,
+            FontSize = OnyxText.Size(TextStyle.Small),
+            CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
+            BorderThickness = new Thickness(1),
+            Background = OnyxTheme.SurfaceInsetBrush,
+            BorderBrush = OnyxTheme.BorderInputBrush,
+            Foreground = OnyxTheme.TextBrush,
+            SelectionHighlightColor = OnyxTheme.AccentBrush,
+        };
+        foreach (var state in new[] { "", "PointerOver", "Focused" })
+        {
+            box.Resources[$"TextControlBackground{state}"] = OnyxTheme.SurfaceInsetBrush;
+            box.Resources[$"TextControlForeground{state}"] = OnyxTheme.TextBrush;
+            box.Resources[$"TextControlPlaceholderForeground{state}"] = OnyxTheme.TextFaintBrush;
+            box.Resources[$"TextControlBorderBrush{state}"] = state == "Focused" ? OnyxTheme.AccentBrush : OnyxTheme.BorderInputBrush;
+        }
+        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, name);
+        return box;
+    }
+
+    /// <summary>
+    /// A dim (see-through) fill made solid on the card shade, for what stands
+    /// straight on the page: on the light canvas it would turn grey.
+    /// </summary>
+    public static SolidColorBrush OnPage(SolidColorBrush dim) =>
+        new(OnyxTheme.Mix(OnyxTheme.SurfaceBrush.Color, Color.FromArgb(255, dim.Color.R, dim.Color.G, dim.Color.B), dim.Color.A / 255.0));
+
+    /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh);
+    /// <paramref name="onPage"/> says it stands on the canvas, not on a card.</summary>
+    public static Button Button(object content, bool primary = false, Thickness? padding = null, bool onPage = false)
+    {
+        var accent = onPage ? OnPage(OnyxTheme.AccentDimBrush) : OnyxTheme.AccentDimBrush;
         var button = new Button
         {
             Content = NoSelect(content),
@@ -446,19 +484,19 @@ public static class Ui
             Padding = padding ?? new Thickness(19, 10, 19, 10),
             CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
             BorderThickness = new Thickness(1),
-            Background = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceBrush,
+            Background = primary ? accent : OnyxTheme.SurfaceBrush,
             BorderBrush = primary ? OnyxTheme.AccentFillBrush : OnyxTheme.BorderStrongBrush,
             Foreground = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush,
         };
         // Solid, over the button's own surface: a see-through fill would show a tinted card behind it.
-        var hover = primary ? OnyxTheme.AccentDimBrush : new SolidColorBrush(HoverOn(OnyxTheme.SurfaceBrush.Color));
+        var hover = primary ? accent : new SolidColorBrush(HoverOn(OnyxTheme.SurfaceBrush.Color));
         button.Resources["ButtonBackgroundPointerOver"] = hover;
         button.Resources["ButtonBackgroundPressed"] = hover;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         button.Resources["ButtonBorderBrushPressed"] = OnyxTheme.AccentBrush;
         button.Resources["ButtonForegroundPointerOver"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush;
         button.Resources["ButtonForegroundPressed"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextBrush;
-        button.Resources["ButtonBackgroundDisabled"] = primary ? OnyxTheme.AccentDimBrush : OnyxTheme.SurfaceBrush;
+        button.Resources["ButtonBackgroundDisabled"] = primary ? accent : OnyxTheme.SurfaceBrush;
         button.Resources["ButtonBorderBrushDisabled"] = primary ? OnyxTheme.AccentFillBrush : OnyxTheme.BorderStrongBrush;
         button.Resources["ButtonForegroundDisabled"] = primary ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
         button.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
@@ -469,12 +507,18 @@ public static class Ui
     }
 
     /// <summary>A text link in the accent colour, like "← All projects".</summary>
-    public static HyperlinkButton Link(string text, Action onClick, Brush? brush = null)
+    public static HyperlinkButton Link(string text, Action onClick, Brush? brush = null) =>
+        Link(Text(text, TextStyle.Small, 400, brush ?? OnyxTheme.TextDimBrush, selectable: false), onClick);
+
+    /// <summary>A link whose words are already set in a style of their own (a heading, a drive's letter).</summary>
+    public static HyperlinkButton Link(TextBlock words, Action onClick)
     {
         var link = new HyperlinkButton
         {
-            Content = Text(text, TextStyle.Small, 400, brush ?? OnyxTheme.TextDimBrush, selectable: false),
+            Content = words,
             Padding = new Thickness(0),
+            // WinUI's own is an unseen pixel, which sets the words off the line under them.
+            BorderThickness = new Thickness(0),
             Margin = new Thickness(0),
             Background = OnyxTheme.TransparentBrush,
         };

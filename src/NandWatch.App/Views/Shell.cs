@@ -25,15 +25,35 @@ public static class Shell
     public static async Task ShowMessage(Window window, string title, string message)
     {
         if (window.Content?.XamlRoot is null) return;
+        var dialog = Dialog(window, title, Ui.Paragraph(message, OnyxTheme.TextDimBrush));
+        dialog.CloseButtonText = "OK";
+        await dialog.ShowAsync();
+    }
+
+    /// <summary>Windows' dialog in the app's own surface, type and accent.</summary>
+    public static ContentDialog Dialog(Window window, string title, UIElement content)
+    {
         var dialog = new ContentDialog
         {
-            Title = title,
-            Content = Ui.Paragraph(message, OnyxTheme.TextDimBrush),
-            CloseButtonText = "OK",
+            Title = Ui.Text(title, TextStyle.H2, 600, spacing: -0.02),
+            Content = content,
             XamlRoot = window.Content.XamlRoot,
             RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
+            FontFamily = OnyxFonts.Sans,
+            Background = OnyxTheme.SurfaceBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
+            CornerRadius = new CornerRadius(OnyxMetrics.Radius),
         };
-        await dialog.ShowAsync();
+        // The upper part has a fill of its own, and the default button Windows' accent.
+        dialog.Resources["ContentControlThemeFontFamily"] = OnyxFonts.Sans;
+        dialog.Resources["ContentDialogTopOverlay"] = OnyxTheme.SurfaceBrush;
+        dialog.Resources["ContentDialogSeparatorBorderBrush"] = OnyxTheme.BorderBrush;
+        foreach (var state in new[] { "", "PointerOver", "Pressed" })
+        {
+            dialog.Resources[$"AccentButtonBackground{state}"] = OnyxTheme.AccentFillBrush;
+            dialog.Resources[$"AccentButtonForeground{state}"] = OnyxTheme.OnAccentBrush;
+        }
+        return dialog;
     }
 
     /// <summary>A data folder, but no reading in it yet.</summary>

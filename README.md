@@ -22,7 +22,7 @@ when the app changes. Each shows in the theme your GitHub is set to.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The Overview on invented data: two drive panels, each with life used by writes, the drive's own wear estimate, spare blocks, temperature, pace with a projected end date, power-on time, unsafe shutdowns and media errors, then a Free space panel with one ring per volume.">
+  <img src="docs/screenshots/overview.webp" alt="The Overview on invented data: two drives, each with cards for life used by writes, the drive's own wear estimate, spare blocks, pace with the year its rating is reached, temperature, power-on time, unsafe shutdowns and media errors, then free space with one ring per volume.">
 </picture>
 
 </details>
@@ -32,7 +32,7 @@ when the app changes. Each shows in the theme your GitHub is set to.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/drive-light.webp">
-  <img src="docs/screenshots/drive.webp" alt="One invented drive's page: a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
+  <img src="docs/screenshots/drive.webp" alt="One invented drive's page: cards for life used, pace, temperature and free space, a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
 </picture>
 
 </details>
@@ -72,6 +72,8 @@ when the app changes. Each shows in the theme your GitHub is set to.
   PC was off is a true zero and a day nothing was recorded says "Not
   recorded"; temperature against the drive's warning; free space; and a
   calendar heat map of each day's writes. Each chart has its own range.
+- **Your own name and rating** for any drive, set on its page: for a model the
+  app has no endurance rating for, or a drive you want to call something else.
 - **Free space** of every volume, as a ring that turns amber below 10% free.
 - **Notifications** when a drive's health changes for the worse (a critical
   warning, spare running out, media errors, overheating, wear passing 80, 90

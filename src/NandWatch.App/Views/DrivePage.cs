@@ -92,7 +92,29 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var letters = string.Join(" ", s.Volumes.Select(v => v.Letter));
         var model = s.Drive.Title == s.Drive.Model.Trim() ? "" : s.Drive.Model.Trim();
         var sub = string.Join(" · ", new[] { letters, model, $"firmware {s.Drive.Firmware}" }.Where(x => x.Length > 0));
-        page.Children.Add(Parts.PageHead(s.Drive.Title, sub, before: back, after: OverviewPage.Status(s)));
+        var status = OverviewPage.Status(s, onPage: true);
+        var head = new Grid { ColumnSpacing = 16 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(Parts.PageHead(s.Drive.Title, sub, before: back, after: status));
+        var edit = Ui.Button(LineIcon.Of(LineIcon.Edit, OnyxTheme.TextBrush, 18), padding: new Thickness(10));
+        edit.VerticalAlignment = VerticalAlignment.Bottom;
+        edit.Margin = new Thickness(0, 0, 0, 35); // the head's own, so the two end on one line
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "Edit drive");
+        Ui.SetTip(edit, "Edit the drive's name and rating");
+        edit.Click += async (_, _) =>
+        {
+            if (await DriveDialog.Show(ctx, s.Drive)) ctx.Redraw();
+        };
+        Grid.SetColumn(edit, 1);
+        head.Children.Add(edit);
+        page.Children.Add(head);
+
+        var cards = s.Latest is { HasHealth: true } && s.Life is { } estimate
+            ? Parts.Grid(220, DriveCards.Life(estimate, 0), DriveCards.Pace(estimate, s.HistoryDays, 40), DriveCards.Temperature(s.Latest, 80), DriveCards.FreeSpace(s.Volumes, 120))
+            : Parts.Grid(220, DriveCards.Temperature(s.Latest, 0), DriveCards.FreeSpace(s.Volumes, 40));
+        cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
+        page.Children.Add(cards);
 
         if (s.Latest is { HasHealth: true } && s.Life is { } life)
         {
@@ -263,11 +285,13 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             return Ui.Panel("Temperature", null, aside, Parts.Note("No temperature readings in this range."));
         var body = new StackPanel { Spacing = 14 };
         var max = d.Temperatures.Max(p => p.Value);
+        // The axis starts at the ten below the coolest reading: from zero, a drive's whole range is a flat band.
+        var floor = Math.Floor((d.Temperatures.Min(p => p.Value) - 1) / 10) * 10;
         body.Children.Add(new TimeLineChart(
-            [new LineSeries("Temperature", OnyxTheme.AccentColor, Series.Runs(d.Temperatures, WriteHistory.ShortInterval))],
+            [new LineSeries("Temperature", OnyxTheme.AccentColor, Series.Runs(d.Temperatures, WriteHistory.ShortInterval), Fill: true)],
             HealthQueries.WindowStart(_now, _tempDays, _first), _now, Math.Max(max, warning ?? 0),
             v => $"{v:0}°C", v => $"{v:0}°C",
-            warning is { } w ? [new Reference(w, $"Warns at {w}°C", OnyxTheme.WarningBrush)] : null));
+            warning is { } w ? [new Reference(w, $"Warns at {w}°C", OnyxTheme.WarningBrush)] : null, yMin: floor));
         body.Children.Add(Parts.Note($"Highest {max:0}°C, lowest {d.Temperatures.Min(p => p.Value):0}°C, over {d.Temperatures.Count} readings."));
         return Ui.Panel("Temperature", null, aside, body);
     }
@@ -280,12 +304,16 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         if (d.FreeSpace.Count == 0 || d.FreeSpace.All(v => v.Free.Count == 0))
             return Ui.Panel("Free space", null, aside, Parts.Note("No free-space readings in this range."));
         var series = d.FreeSpace.Select((v, i) => new LineSeries(v.Letter, d.FreeSpace.Count == 1 ? OnyxTheme.AccentColor : OnyxTheme.Series(i),
-            Series.Runs(v.Free, TimeSpan.FromHours(48)))).ToList();
+            Series.Runs(v.Free, TimeSpan.FromHours(48)), Fill: d.FreeSpace.Count == 1)).ToList();
         var start = _spaceDays == 0 ? d.FreeSpace.Min(v => v.Free[0].At) : HealthQueries.WindowStart(_now, _spaceDays, _first);
         var body = new StackPanel { Spacing = 14 };
         var chartBody = new StackPanel();
-        chartBody.Children.Add(new TimeLineChart(series, start, _now, d.FreeSpace.Max(v => (double)v.TotalBytes),
-            Axes.ByteTick, v => $"{Format.BytesText(v)} free", daily: true));
+        // The axis fits what is free, not the volume's size, or a full drive's line lies flat on the floor.
+        var most = d.FreeSpace.Max(v => v.Free.Max(p => p.Value));
+        // Where free space turns amber, once the volume has been near it.
+        var low = d.FreeSpace is [var only] && only.Free.Min(p => p.Value) < only.TotalBytes * DriveCards.Low * 1.5 ? only.TotalBytes * DriveCards.Low : (double?)null;
+        chartBody.Children.Add(new TimeLineChart(series, start, _now, Math.Max(most, low ?? 0),
+            Axes.ByteTick, v => $"{Format.BytesText(v)} free", low is { } line ? [new Reference(line, "10% free", OnyxTheme.WarningBrush)] : null, daily: true));
         if (series.Count > 1) chartBody.Children.Add(new ChartLegend(series.Select(x => new LegendItem(x.Name, x.Color))));
         body.Children.Add(chartBody);
         body.Children.Add(Parts.Note(string.Join("  ·  ", d.FreeSpace.Select(v =>

@@ -629,6 +629,8 @@ public sealed class MainWindow : Window
         var scroll = double.TryParse(parts[^1], out var s) ? s : 0;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
+            // Windows puts the keyboard's ring on the first tab when a key was the last thing pressed anywhere.
+            if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Content.XamlRoot) is Control focused) focused.Focus(FocusState.Pointer);
             _scroller.UpdateLayout();
             _scroller.ChangeView(null, scroll, null, disableAnimation: true);
             if (Environment.GetEnvironmentVariable("NANDWATCH_DEBUG_FULLPAGE") is { Length: > 0 } width && double.TryParse(width, out var w)) FitWindowToPage(w);

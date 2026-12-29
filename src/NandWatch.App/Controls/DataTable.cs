@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using NandWatch.App.Theme;
+using NandWatch.Core.View;
 
 namespace NandWatch.App.Controls;
 
@@ -15,6 +16,11 @@ public sealed record Column(string Header, (string Label, string Text)? Tip = nu
     Action? OnSort = null, string? SortMark = null, bool Star = false)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
+
+    /// <summary>A column that sorts: <paramref name="numeric"/> ones (figures, dates) start largest first, names A to Z.</summary>
+    public static Column Sorted(string header, string key, Sort sort, Action<Sort> set, bool numeric = true,
+        bool? left = null, bool star = false, (string Label, string Text)? tip = null) =>
+        new(header, tip, Left: left, OnSort: () => set(sort.Next(key, numeric)), SortMark: sort.Key == key ? sort.Mark : null, Star: star);
 }
 
 /// <summary>
@@ -57,9 +63,12 @@ public sealed class DataTable
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = column.IsLeft(i) ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var caps = Ui.Caps(column.Header, column.SortMark is not null ? OnyxTheme.AccentBrightBrush : null);
             caps.IsTextSelectionEnabled = false;
+            // A header can be a drive's name, which must not push the others out.
+            caps.MaxWidth = 160;
+            caps.TextTrimming = TextTrimming.CharacterEllipsis;
+            caps.IsTextTrimmedChanged += (t, _) => Ui.SetTip(t, column.Header);
             head.Children.Add(caps);
             if (column.SortMark is { } mark) head.Children.Add(Ui.Text(mark, TextStyle.Label, 600, OnyxTheme.AccentBrightBrush, selectable: false));
-            if (column.Tip is { } tip) head.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
             UIElement headContent = head;
             if (column.OnSort is { } sort)
             {
@@ -79,8 +88,18 @@ public sealed class DataTable
                 button.PointerEntered += (_, _) => caps.Foreground = OnyxTheme.TextBrush;
                 button.PointerExited += (_, _) => caps.Foreground = column.SortMark is not null ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextFaintBrush;
                 button.Click += (_, _) => sort();
+                OnyxCursor.Hand(button);
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Sort by {column.Header}");
+                if (column.SortMark is { } way) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, way == "↓" ? "Sorted, largest first" : "Sorted, smallest first");
                 headContent = button;
+            }
+            // Beside the sort button, never in it: the tip is a button of its own.
+            if (column.Tip is { } tip)
+            {
+                var both = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = head.HorizontalAlignment };
+                both.Children.Add(headContent);
+                both.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
+                headContent = both;
             }
             var cell = new Border
             {
@@ -96,7 +115,6 @@ public sealed class DataTable
         _row = 1;
     }
 
-    /// <summary>A plain text cell.</summary>
     /// <summary>A plain text cell, in the body style as every table cell is.</summary>
     public static TextBlock Cell(string text, Brush? brush = null, int weight = 400, bool numeric = true) =>
         Ui.Text(text, TextStyle.Body, weight, brush ?? OnyxTheme.TextBrush, numeric: numeric);

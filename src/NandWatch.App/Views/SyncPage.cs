@@ -30,6 +30,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
     private SyncData? _data;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private int _runsPage = 1, _alertsPage = 1;
+    private static readonly Sort Newest = new("started", true);
+    private Sort _runsSort = Newest, _refusalsSort = new("drive", false);
 
     public void Load()
     {
@@ -41,15 +43,35 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var alertTotal = HealthQueries.AlertCount(conn);
         _runsPage = Pages.Clamp(_runsPage, Pages.Count(runTotal, RunsPerPage));
         _alertsPage = Pages.Clamp(_alertsPage, Pages.Count(alertTotal));
-        _data = new SyncData(HealthQueries.Summary(conn), HealthQueries.Runs(conn, RunsPerPage, (_runsPage - 1) * RunsPerPage), HealthQueries.Refusals(conn), ctx.State.DataDir!,
+        _data = new SyncData(HealthQueries.Summary(conn), PageOfRuns(conn), HealthQueries.Refusals(conn), ctx.State.DataDir!,
             CollectorTask.Query(), HealthQueries.Alerts(conn, Pages.PageSize, (_alertsPage - 1) * Pages.PageSize), CollectorTask.Query(CollectorTask.RstReaderName), RstReportTime(),
             runTotal, alertTotal);
     }
 
-    /// <summary>A table with its pager under it. A press loads that page of rows and redraws in place.</summary>
-    private StackPanel Paged(UIElement rows, int page, int total, string noun, int pageSize, Action<int> set)
+    /// <summary>
+    /// The page of runs that shows. Newest first, only that page is read; any
+    /// other order needs them all, about nine thousand a year.
+    /// </summary>
+    private IReadOnlyList<RunRow> PageOfRuns(Microsoft.Data.Sqlite.SqliteConnection conn)
     {
-        var pager = new Pager(page, total, noun, PageOrder.Time, pageSize);
+        var skip = (_runsPage - 1) * RunsPerPage;
+        if (_runsSort == Newest) return HealthQueries.Runs(conn, RunsPerPage, skip);
+        return [.. Tables.Rows(HealthQueries.Runs(conn, int.MaxValue), r => _runsSort.Key switch
+        {
+            "trigger" => TriggerName(r.Trigger),
+            "status" => r.Status,
+            "drives" => r.DrivesRead,
+            "time" => r.DurationMs,
+            "backup" => r.Backup,
+            "notes" => r.Error,
+            _ => r.Id,
+        }, _runsSort.Desc).Skip(skip).Take(RunsPerPage)];
+    }
+
+    /// <summary>A table with its pager under it. A press loads that page of rows and redraws in place.</summary>
+    private StackPanel Paged(UIElement rows, int page, int total, string noun, int pageSize, Action<int> set, PageOrder order = PageOrder.Time)
+    {
+        var pager = new Pager(page, total, noun, order, pageSize);
         pager.PageChanged += to =>
         {
             set(to);
@@ -98,18 +120,19 @@ public sealed class SyncPage(PageContext ctx) : IPage
         status.Children.Add(badge);
 
         var cards = Parts.Grid(240,
-            Parts.FigureCard("Last good run", status, d.Summary.LastOk is { } l ? $"{Format.Stamp(l, zone)} · {Format.Ago(l, _now)}" : null),
-            Parts.FigureCard("Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
-            Parts.FigureCard("Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.Headline(b, _now, zone) : "Never"),
+            Parts.FigureCard(LineIcon.LastRun, "Last good run", status, d.Summary.LastOk is { } l ? $"{Format.Stamp(l, zone)} · {Format.Ago(l, _now)}" : null),
+            Parts.FigureCard(LineIcon.NextRun, "Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
+            Parts.FigureCard(LineIcon.Backup, "Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.Headline(b, _now, zone) : "Never"),
                 d.Summary.LastBackup is { } b2 ? $"{Format.Stamp(b2, zone)} · {Format.Ago(b2, _now)}" : null, 80, "Written once a day and on Sync now, as one complete file."),
-            Parts.FigureCard("Readings", Parts.CountValue(d.Summary.Readings),
+            Parts.FigureCard(LineIcon.Readings, "Readings", Parts.CountValue(d.Summary.Readings),
                 $"Over {Format.Count(d.Summary.Runs)} {(d.Summary.Runs == 1 ? "run" : "runs")}" + (d.Summary.First is { } first ? $" since {Format.Date(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(first, zone).DateTime))}" : ""), 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);
 
         // Alerts before the runs: the run table is long, and an alert is what needs seeing.
         page.Children.Add(Ui.Panel("Alerts", null, null, d.AlertTotal == 0 ? AlertsList([], zone) : Paged(AlertsList(d.Alerts ?? [], zone), _alertsPage, d.AlertTotal, "alerts", Pages.PageSize, to => _alertsPage = to)));
-        page.Children.Add(Ui.Panel("Runs", null, null, Paged(RunsTable(d.Runs, zone), _runsPage, d.RunTotal, "runs", RunsPerPage, to => _runsPage = to)));
+        page.Children.Add(Ui.Panel("Runs", null, null, Paged(RunsTable(d.Runs, zone), _runsPage, d.RunTotal, "runs", RunsPerPage, to => _runsPage = to,
+            _runsSort == Newest ? PageOrder.Time : PageOrder.Rank)));
         if (d.RstTask is { Exists: true } || d.Refusals.Any(r => r.Request == Windows.Collect.Collector.HealthRequest))
             page.Children.Add(RstPanel(d, zone));
         if (d.Refusals.Count > 0)
@@ -197,8 +220,14 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private UIElement RunsTable(IReadOnlyList<RunRow> runs, TimeZoneInfo zone)
     {
-        var table = new DataTable([new Column("Started"), new Column("Trigger", Left: true), new Column("Status", Left: true),
-            new Column("Drives"), new Column("Time"), new Column("Backup", Left: true), new Column("Notes", Left: true, Star: true)]);
+        Column Head(string header, string key, bool words = false, bool star = false) => Column.Sorted(header, key, _runsSort, to =>
+        {
+            _runsSort = to;
+            _runsPage = 1;
+            ctx.Redraw();
+        }, numeric: !words, left: words || key == "started", star: star);
+        var table = new DataTable([Head("Started", "started"), Head("Trigger", "trigger", words: true), Head("Status", "status", words: true),
+            Head("Drives", "drives"), Head("Time", "time"), Head("Backup", "backup", words: true), Head("Notes", "notes", words: true, star: true)]);
         foreach (var r in runs)
         {
             var kind = r.Status switch { "ok" => Ui.BadgeKind.Ok, "partial" => Ui.BadgeKind.Caution, "running" => Ui.BadgeKind.Plain, _ => Ui.BadgeKind.Bad };
@@ -233,8 +262,20 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private UIElement RefusalsTable(IReadOnlyList<RefusalRow> refusals, TimeZoneInfo zone)
     {
-        var table = new DataTable([new Column("Drive"), new Column("Request", Left: true), new Column("Since"), new Column("Firmware", Left: true), new Column("What Windows said", Left: true)]);
-        foreach (var r in refusals)
+        Column Head(string header, string key, bool numeric = false) => Column.Sorted(header, key, _refusalsSort, to =>
+        {
+            _refusalsSort = to;
+            ctx.Redraw();
+        }, numeric, left: numeric ? null : true);
+        var table = new DataTable([Head("Drive", "drive"), Head("Request", "request"), Head("Since", "since", numeric: true), Head("Firmware", "firmware"), Head("What Windows said", "said")]);
+        foreach (var r in Tables.Rows(refusals, x => _refusalsSort.Key switch
+        {
+            "request" => x.Request,
+            "since" => x.First,
+            "firmware" => x.Firmware,
+            "said" => x.Error,
+            _ => Ratings.DisplayName(x.Model),
+        }, _refusalsSort.Desc))
         {
             // Refusals recorded before 2026-10-24's fix carry Windows' full stop before the "; ".
             var error = r.Error.Replace(".; ", "; ");

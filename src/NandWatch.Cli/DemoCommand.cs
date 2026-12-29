@@ -84,6 +84,12 @@ internal static class DemoCommand
 
                 var first = 8 + rng.Next(3);
                 var last = 21 + rng.Next(3);
+                // Today runs up to now, or a demo made late in the evening shows its collector as late.
+                if (isToday)
+                {
+                    var hourNow = TimeZoneInfo.ConvertTime(now, zone).Hour;
+                    (first, last) = (Math.Min(first, hourNow), Math.Max(last, hourNow));
+                }
                 var hours = Enumerable.Range(first, last - first + 1).ToList();
                 var targets = drives.Select(d => d.MeanGbPerDay * Math.Exp(0.45 * Gaussian(rng)) * (rng.NextDouble() < 0.05 ? 4 : 1)).ToArray();
                 foreach (var d in drives) d.PowerCycles++;

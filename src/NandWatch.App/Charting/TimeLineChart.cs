@@ -32,22 +32,24 @@ public sealed class TimeLineChart : ChartSurface
     private readonly IReadOnlyList<Reference> _references;
     private readonly IReadOnlyList<Projected> _projections;
     private readonly DateTimeOffset _start, _end;
-    private readonly double _yMax;
+    private readonly double _yMin, _yMax;
     private readonly Func<double, string> _tick, _value;
     private readonly bool _daily;
     private Line? _cursor;
     private readonly List<Ellipse> _dots = [];
     private double _plotLeft, _plotRight, _plotBottom, _top;
 
+    /// <param name="yMin">Where the axis starts. Above zero only for a scale whose zero means nothing (degrees), never for an amount.</param>
     /// <param name="value">A point's value as the tooltip writes it.</param>
     /// <param name="daily">Points are a day's last reading: the tooltip names the day, not the minute.</param>
     public TimeLineChart(IReadOnlyList<LineSeries> series, DateTimeOffset start, DateTimeOffset end, double yMax,
         Func<double, string> tick, Func<double, string> value, IReadOnlyList<Reference>? references = null,
-        IReadOnlyList<Projected>? projections = null, bool daily = false, double height = 280, bool animate = true) : base(height, animate)
+        IReadOnlyList<Projected>? projections = null, bool daily = false, double height = 280, bool animate = true, double yMin = 0) : base(height, animate)
     {
         _series = series;
         _start = start;
         _end = end > start ? end : start.AddHours(1);
+        _yMin = yMin;
         _yMax = yMax;
         _tick = tick;
         _value = value;
@@ -58,14 +60,14 @@ public sealed class TimeLineChart : ChartSurface
 
     private double X(DateTimeOffset t) => _plotLeft + (t - _start).TotalSeconds / (_end - _start).TotalSeconds * (_plotRight - _plotLeft);
 
-    private double Y(double v) => _plotBottom - (_top > 0 ? Math.Clamp(v / _top, 0, 1.05) : 0) * (_plotBottom - Top);
+    private double Y(double v) => _plotBottom - (_top > 0 ? Math.Clamp((v - _yMin) / _top, 0, 1.05) : 0) * (_plotBottom - Top);
 
     protected override void Draw(bool animate)
     {
         _plotLeft = Left + ChartKit.YAxisWidth;
         _plotRight = W - Right;
         _plotBottom = H - Bottom - ChartKit.XAxisHeight;
-        _top = ChartKit.YGrid(Plot, _yMax, _tick, _plotLeft, _plotRight, Top, _plotBottom);
+        _top = ChartKit.YGrid(Plot, _yMax - _yMin, v => _tick(v + _yMin), _plotLeft, _plotRight, Top, _plotBottom);
         Axes.TimeLabels(Plot, _start, _end, X, _plotBottom + ChartKit.XAxisHeight / 2 + 2, W);
 
         foreach (var r in _references) Axes.Reference(Plot, Y(r.Value), _plotLeft, _plotRight, r.Label, r.Brush);

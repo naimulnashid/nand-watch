@@ -40,12 +40,13 @@ public sealed class UsageRing : Grid
             fe.IsHitTestVisible = false;
         }
         Children.Add(centre);
-        Loaded += (_, _) => Draw();
+        // Drawn at once, so the loading skeleton finds the shapes it turns grey.
+        Draw();
+        if (_animate) Loaded += (_, _) => Enter();
     }
 
     private void Draw()
     {
-        _canvas.Children.Clear();
         var radius = Math.Min(Width, Height) / 2;
         var outer = radius * 0.96;
         var inner = radius * 0.74;
@@ -56,22 +57,22 @@ public sealed class UsageRing : Grid
         _canvas.Children.Add(new Path { Data = Sector(cx, cy, inner, outer, 0, 360), Fill = _track });
         if (_fraction > 0)
             _canvas.Children.Add(new Path { Data = Sector(cx, cy, inner, outer, 0, _fraction * 360), Fill = _fill });
+    }
 
-        if (_animate)
+    private void Enter()
+    {
+        var scale = new ScaleTransform { CenterX = Width / 2, CenterY = Height / 2, ScaleX = 0.86, ScaleY = 0.86 };
+        _canvas.RenderTransform = scale;
+        _canvas.Opacity = 0;
+        var story = new Storyboard();
+        foreach (var (target, property, from) in new (DependencyObject, string, double)[] { (scale, "ScaleX", 0.86), (scale, "ScaleY", 0.86), (_canvas, "Opacity", 0) })
         {
-            var scale = new ScaleTransform { CenterX = cx, CenterY = cy, ScaleX = 0.86, ScaleY = 0.86 };
-            _canvas.RenderTransform = scale;
-            _canvas.Opacity = 0;
-            var story = new Storyboard();
-            foreach (var (target, property, from) in new (DependencyObject, string, double)[] { (scale, "ScaleX", 0.86), (scale, "ScaleY", 0.86), (_canvas, "Opacity", 0) })
-            {
-                var anim = new DoubleAnimation { From = from, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(850)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-                Storyboard.SetTarget(anim, target);
-                Storyboard.SetTargetProperty(anim, property);
-                story.Children.Add(anim);
-            }
-            story.Begin();
+            var anim = new DoubleAnimation { From = from, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(850)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            Storyboard.SetTarget(anim, target);
+            Storyboard.SetTargetProperty(anim, property);
+            story.Children.Add(anim);
         }
+        story.Begin();
     }
 
     /// <summary>A ring sector between two angles, in degrees clockwise from twelve o'clock.</summary>

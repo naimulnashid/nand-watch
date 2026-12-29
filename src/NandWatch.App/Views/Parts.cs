@@ -12,16 +12,16 @@ namespace NandWatch.App.Views;
 public static class Parts
 {
     /// <summary>The page's h1 and the line under it.</summary>
-    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null, UIElement? titleExtra = null)
+    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null)
     {
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
         if (before is not null) head.Children.Add(before);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        if (titleExtra is not null) titleRow.Children.Add(titleExtra);
         var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        titleRow.Children.Add(h1);
-        head.Children.Add(titleRow);
+        // A drive's name is the owner's, so it can be longer than the window.
+        h1.TextTrimming = TextTrimming.CharacterEllipsis;
+        h1.IsTextTrimmedChanged += (t, _) => Ui.SetTip(t, title);
+        head.Children.Add(h1);
         if (sub is not null)
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
@@ -79,13 +79,27 @@ public static class Parts
     /// A figure card: label, a value, a line under it. What the figure means,
     /// where the label does not say it, is <paramref name="tip"/>: on hover and
     /// to a screen reader, not a line on every card (rulebook: ui, "Text").
+    /// <paramref name="icon"/> is one of <see cref="LineIcon"/>'s;
+    /// <paramref name="bar"/> goes between the figure and its line.
     /// </summary>
-    public static Border FigureCard(string label, UIElement value, string? sub, int delay = 0, string? tip = null)
+    public static Border FigureCard(string icon, string label, UIElement value, string? sub, int delay = 0, string? tip = null, FrameworkElement? bar = null)
     {
         var stack = new StackPanel();
-        stack.Children.Add(StatLabel(label));
+        var name = StatLabel(label);
+        var head = new Grid { ColumnSpacing = 8 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.Children.Add(LineIcon.Of(icon, OnyxTheme.TextFaintBrush));
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(name, 1);
+        head.Children.Add(name);
+        stack.Children.Add(head);
         if (value is FrameworkElement fe) fe.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(value);
+        if (bar is not null)
+        {
+            bar.Margin = new Thickness(0, 10, 0, 4);
+            stack.Children.Add(bar);
+        }
         if (sub is not null)
         {
             var s = Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true);
@@ -96,7 +110,7 @@ public static class Parts
         if (tip is not null)
         {
             Ui.SetTip(card, tip);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(stack.Children[0], tip);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(name, tip);
         }
         Ui.Rise(card, delay);
         return card;
