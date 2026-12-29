@@ -17,6 +17,17 @@ public static class DailyBytes
     public static List<DayPoint> Points(IEnumerable<DayWrites> days) =>
         [.. days.Select(d => new DayPoint(Heatmap.Iso(d.Date), Bytes(d)))];
 
+    /// <summary>
+    /// The heat map's scale: the most written in one day. A day that carries
+    /// whole unrecorded days takes the top step but sets no scale, or it would
+    /// put every ordinary day on the first step for good.
+    /// </summary>
+    public static long Peak(IReadOnlyList<DayWrites> days)
+    {
+        var single = days.Where(d => !d.SpansDays).Select(d => d.Units ?? 0).DefaultIfEmpty(0).Max();
+        return (single > 0 ? single : days.Max(d => d.Units ?? 0)) * HealthLog.BytesPerDataUnit;
+    }
+
     /// <summary>The recorded days for <see cref="Heatmap.Expanded"/>; unknown days are left out.</summary>
     public static List<(string Date, long Total)> Recorded(IEnumerable<DayWrites> days) =>
         [.. days.Where(d => d.State != DayState.Unknown).Select(d => (Heatmap.Iso(d.Date), (d.Units ?? 0) * HealthLog.BytesPerDataUnit))];

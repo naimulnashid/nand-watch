@@ -48,6 +48,23 @@ public class AlertTests
     }
 
     [Fact]
+    public void A_daily_health_log_does_not_silence_the_sensor()
+    {
+        // The log came through the RST reader hours ago: its minutes cannot move at this reading.
+        LatestReading Daily(short temp) => R(temp: temp) with { HealthAt = T0.AddHours(-5), HealthSource = DriveReading.RstSource };
+        Assert.Equal("warning-temperature", Assert.Single(Alerts.Compare("Drive", Daily(80), Daily(85))).Kind);
+        Assert.Empty(Alerts.Compare("Drive", Daily(86), Daily(87)));
+    }
+
+    [Fact]
+    public void A_drive_that_counts_its_own_hot_minutes_is_announced_once()
+    {
+        LatestReading Own(short temp, long minutes) => R(temp: temp, warnMin: minutes) with { HealthAt = T0 };
+        Assert.Empty(Alerts.Compare("Drive", Own(80, 0), Own(85, 0)));
+        Assert.Equal("Drive ran hot", Assert.Single(Alerts.Compare("Drive", Own(80, 0), Own(85, 2))).Title);
+    }
+
+    [Fact]
     public void New_media_entries_in_the_error_log_are_red() =>
         Assert.Equal(AlertLevel.Critical, Assert.Single(Alerts.Compare("Drive", R(health: false), R(health: false), newMediaEntries: 1)).Level);
 

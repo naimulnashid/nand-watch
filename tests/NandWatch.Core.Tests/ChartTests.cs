@@ -73,6 +73,15 @@ public class DailyBytesTests
     }
 
     [Fact]
+    public void Several_days_writes_on_one_day_set_no_scale()
+    {
+        DayWrites pause = new(Sat.AddDays(6), 900, DayState.Known, true, SpansDays: true);
+        Assert.Equal(5 * 512_000L, DailyBytes.Peak([.. Days, pause]));
+        Assert.Equal(5, Heatmap.Level(900 * 512_000L, DailyBytes.Peak([.. Days, pause])));
+        Assert.Equal(900 * 512_000L, DailyBytes.Peak([pause]));   // nothing else to measure against
+    }
+
+    [Fact]
     public void Each_kind_of_day_keeps_its_own_cell_in_Onyx_heat_map()
     {
         var block = Assert.Single(Heatmap.Expanded(DailyBytes.Recorded(Days), Sat.AddDays(5)));

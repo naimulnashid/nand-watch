@@ -79,6 +79,16 @@ public class RstReportTests
     }
 
     [Fact]
+    public void A_report_is_taken_in_once_whatever_its_instant_holds_below_a_millisecond()
+    {
+        var at = new DateTimeOffset(2026, 10, 25, 6, 37, 0, TimeSpan.Zero).AddTicks(5_187_997);
+        var report = RstReport.Parse(Json(Pages.Health(), at: at))!;
+        Assert.False(report.TakenIn(null));
+        Assert.True(report.TakenIn(HealthDb.Iso(report.Finished)));
+        Assert.False(report.TakenIn(HealthDb.Iso(report.Finished.AddDays(-1))));
+    }
+
+    [Fact]
     public void Something_else_is_not_a_report() => Assert.Null(RstReport.Parse("{\"version\":2}"));
 }
 

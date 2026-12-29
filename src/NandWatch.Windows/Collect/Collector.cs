@@ -293,7 +293,7 @@ public static class Collector
         try { report = File.Exists(AppPaths.RstReport) ? RstReport.Parse(File.ReadAllText(AppPaths.RstReport)) : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         if (report is null) return;
-        if (HealthDb.GetMeta(conn, RstIngestedKey) is { Length: > 0 } done && HealthDb.ParseIso(done) >= report.Finished) return;
+        if (report.TakenIn(HealthDb.GetMeta(conn, RstIngestedKey))) return;
         HealthDb.SetMeta(conn, RstIngestedKey, HealthDb.Iso(report.Finished));
 
         // First the proof: every drive this collector also reads itself must

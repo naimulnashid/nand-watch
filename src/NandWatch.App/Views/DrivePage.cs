@@ -122,7 +122,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var from = days[0].Date;
         var today = days[^1].Date;
         var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
-        var max = blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak);
+        var max = DailyBytes.Peak(days);
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -220,13 +220,19 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var rst = d.Summary.Latest?.HealthSource == Core.Data.DriveReading.RstSource;
         if (measured.Count > 0)
         {
+            // A day holding several days' writes would be the busiest and lift
+            // the average: it is left out and named, unless there is no other.
+            var single = measured.Where(x => !x.SpansDays).ToList();
+            var left = single.Count == 0 ? [] : measured.Where(x => x.SpansDays).ToList();
+            if (single.Count > 0) measured = single;
             var bytes = measured.Sum(x => (double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit);
             var busiest = measured.MaxBy(x => x.Units ?? 0)!;
-            var unknown = d.Writes.Count - measured.Count;
+            var unknown = d.Writes.Count(x => x.State == DayState.Unknown);
             body.Children.Add(Parts.Note(
                 $"{Format.BytesText(bytes)} over {measured.Count} {(measured.Count == 1 ? "day" : "days")} with a reading, {Format.BytesText(bytes / measured.Count)} a day on average. " +
                 $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText((double)(busiest.Units ?? 0) * HealthLog.BytesPerDataUnit)}." +
                 (unknown > 0 ? $" {unknown} {(unknown == 1 ? "day has" : "days have")} no reading." : "") +
+                string.Concat(left.Select(x => $" Left out: {Format.DayLong(x.Date)}, whose {Format.BytesText((double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit)} includes the days before it with no reading.")) +
                 // A caveat the chart cannot show: this drive's days are its reads, not its calendar days.
                 (rst ? " Read once a day through Intel RST: each day holds the writes since the read before." : "")));
         }

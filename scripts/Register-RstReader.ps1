@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  Installs (or removes) the elevated RST reader and its task. MUST RUN
-  ELEVATED: Install.ps1 -RstReader and Uninstall.ps1 start it for you,
-  behind one UAC prompt.
+  Installs the elevated RST reader and its task. MUST RUN ELEVATED:
+  Install.ps1 -RstReader starts it for you, behind one UAC prompt.
+  Uninstall.ps1 removes both.
 
 .DESCRIPTION
   THE ONE ELEVATED PIECE
@@ -21,7 +21,9 @@
     so nothing running as the user can replace what runs elevated. Never the
     per-user install in %LOCALAPPDATA%.
   - The copy is checked against the hash Install.ps1 computed of the build,
-    so a file swapped between the build and this copy is refused.
+    so a file swapped between the build and this copy is refused. Only that
+    one file is copied: the folder it comes from is the user's, and a DLL
+    left beside the exe there would be loaded by it, as SYSTEM.
   - The task runs as SYSTEM, not as the user elevated: a task run as the user
     gets the user's environment variables, and a few of them
     (DOTNET_STARTUP_HOOKS, CORECLR_PROFILER...) make a .NET process load code
@@ -47,8 +49,7 @@
 param(
   [string]$Source,
   [string]$ExpectedHash,
-  [string]$UserSid,
-  [switch]$Unregister
+  [string]$UserSid
 )
 $ErrorActionPreference = 'Stop'
 
@@ -77,17 +78,6 @@ function Test-AdminOwned([string]$dir) {
   return $owner -in @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
 }
 
-if ($Unregister) {
-  if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
-    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
-    Write-Host "Removed scheduled task '$taskName'."
-  }
-  foreach ($dir in @($programDir, $dataRoot)) {
-    if (Test-AdminOwned $dir) { Remove-Dir $dir; Write-Host "Removed $dir." }
-  }
-  exit 0
-}
-
 $built = Join-Path $Source $exeName
 if (-not (Test-Path -LiteralPath $built)) { throw "No $exeName in $Source." }
 if (-not $ExpectedHash) { throw '-ExpectedHash is required.' }
@@ -101,8 +91,8 @@ if (Test-Path -LiteralPath $programDir) {
 }
 New-Item -ItemType Directory -Path $programDir | Out-Null
 if ((Get-Item -LiteralPath $programDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$programDir is a link." }
-Copy-Item (Join-Path $Source '*') $programDir -Recurse -Force
 $exe = Join-Path $programDir $exeName
+Copy-Item -LiteralPath $built -Destination $exe -Force
 $copied = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
 if ($copied -ne $ExpectedHash) {
   Remove-Dir $programDir

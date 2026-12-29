@@ -31,6 +31,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private IReadOnlyList<DriveSummary> _drives = [];
     private DateTimeOffset? _lastReading;
     private bool _rstInstalled;
+    private bool _scheduled = true;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     public void Load()
@@ -39,6 +40,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         _drives = Summaries(conn, _now);
         _rstInstalled = CollectorTask.Query(CollectorTask.RstReaderName) is { Exists: true };
+        // Null when Task Scheduler could not be asked: then the usual hour stands.
+        _scheduled = CollectorTask.Query() is not ({ Exists: false } or { Enabled: false });
         _lastReading = _drives.Select(d => d.Latest?.At).Max();
     }
 
@@ -71,7 +74,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var page = new StackPanel();
         var sub = _lastReading is { } last
-            ? $"Last reading {Format.When(last, _now, TimeZoneInfo.Local)} · the next at {NextRun(_now):HH:mm}"
+            ? $"Last reading {Format.When(last, _now, TimeZoneInfo.Local)} · {(_scheduled ? $"the next at {NextRun(_now):HH:mm}" : "hourly readings are off")}"
             : null;
         page.Children.Add(Parts.PageHead("Drives", sub));
         var delay = 0;
@@ -267,10 +270,10 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var l = d.Latest;
         if (l is null) return ("No reading", Ui.BadgeKind.Plain);
-        if (!l.HasHealth) return ("Partly readable", Ui.BadgeKind.Plain);
+        var hot = l.SensorTemperatureC is { } t && l.WarningTemperatureC is { } w && t >= w;
+        if (!l.HasHealth) return hot ? ("Running hot", Ui.BadgeKind.Caution) : ("Partly readable", Ui.BadgeKind.Plain);
         if (l.CriticalWarning > 0 || l.AvailableSpare <= l.SpareThreshold || l.MediaErrors > 0) return ("Needs attention", Ui.BadgeKind.Bad);
         var worn = d.Life?.UsedByWritesPercent >= 80 || l.PercentageUsed >= 80;
-        var hot = l.SensorTemperatureC is { } t && l.WarningTemperatureC is { } w && t >= w;
         if (worn || hot) return (worn ? "Wearing" : "Running hot", Ui.BadgeKind.Caution);
         return ("Healthy", Ui.BadgeKind.Ok);
     }

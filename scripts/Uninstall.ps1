@@ -54,13 +54,25 @@ try {
   # one UAC prompt, and only when it was installed (Install.ps1 -RstReader).
   $rstTask = 'NAND Watch RST Reader'
   if (Get-ScheduledTask -TaskName $rstTask -ErrorAction SilentlyContinue) {
-    $register = Join-Path $target 'Register-RstReader.ps1'
-    if (-not (Test-Path $register)) { $register = Join-Path $PSScriptRoot 'Register-RstReader.ps1' }
-    if (Test-Path $register) {
-      Write-Host 'Removing the RST reader from Program Files: Windows will ask for administrator approval.'
-      $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$register`"", '-Unregister')
-      if ($p.ExitCode -ne 0) { Write-Host "The RST reader was not removed (exit $($p.ExitCode)); remove the '$rstTask' task and $env:ProgramFiles\NAND Watch by hand." -ForegroundColor Yellow }
-    }
+    # The elevated step is given whole here, never as a script file: this
+    # folder is the user's, so a file in it could be changed before the prompt.
+    # It removes only folders Administrators or SYSTEM own, with rd, which
+    # removes a junction instead of following it. No double quotes inside, and no Get-Acl: its
+    # module does not load when PowerShell 7 started this.
+    $remove = @(
+      "`$ErrorActionPreference = 'Stop';",
+      "Unregister-ScheduledTask -TaskName '$rstTask' -Confirm:`$false;",
+      "foreach (`$dir in (Join-Path `$env:ProgramFiles 'NAND Watch'), (Join-Path `$env:ProgramData 'NAND Watch')) {",
+      "  if (-not (Test-Path -LiteralPath `$dir)) { continue };",
+      "  if ([IO.Directory]::GetAccessControl(`$dir).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin 'S-1-5-32-544', 'S-1-5-18') { continue };",
+      "  & cmd.exe /d /c rd /s /q `$dir;",
+      "  if (Test-Path -LiteralPath `$dir) { exit 1 }",
+      "};",
+      "exit 0"
+    ) -join ' '
+    Write-Host 'Removing the RST reader from Program Files: Windows will ask for administrator approval.'
+    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$remove`"")
+    if ($p.ExitCode -ne 0) { Write-Host "The RST reader was not removed (exit $($p.ExitCode)); remove the '$rstTask' task and $env:ProgramFiles\NAND Watch by hand." -ForegroundColor Yellow }
   }
   if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false

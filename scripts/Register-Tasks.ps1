@@ -13,8 +13,8 @@
                             both drives, measured 2026-10-24.
 
   Reading a drive's health log through Windows' own storage query needs no
-  Administrator, so nothing here does. (The Samsung's health log, which needs
-  Intel's RST pass-through, will get its own elevated task later.)
+  Administrator, so nothing here does. (A drive whose log needs Intel's RST
+  pass-through has its own elevated task: Register-RstReader.ps1.)
 
   StartWhenAvailable: an hour missed while the PC slept runs at wake.
   ExecutionTimeLimit is five minutes: a run takes well under a second, so

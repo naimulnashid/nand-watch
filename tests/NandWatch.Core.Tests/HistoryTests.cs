@@ -39,6 +39,15 @@ public class WriteHistoryTests
         Assert.Null(s.Days[1].Units);
         Assert.Equal(300L, s.Days[3].Units);
         Assert.True(s.Days[3].IncludesGap);    // days 2 and 3's writes, filed on day 4
+        Assert.True(s.Days[3].SpansDays);
+    }
+
+    [Fact]
+    public void A_night_without_readings_marks_the_day_but_spans_none()
+    {
+        var s = WriteHistory.Daily([P(1, 22, 100, 500), P(2, 9, 400, 511)], D1, D1.AddDays(1));
+        Assert.True(s.Days[1].IncludesGap);
+        Assert.False(s.Days[1].SpansDays);
     }
 
     [Fact]

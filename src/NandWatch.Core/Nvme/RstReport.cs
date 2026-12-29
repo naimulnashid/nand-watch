@@ -53,6 +53,14 @@ public sealed record RstReport(DateTimeOffset Started, DateTimeOffset Finished, 
     }
 
     /// <summary>
+    /// Whether the history already took this report in, by the instant kept
+    /// then (<see cref="Data.HealthDb.Iso"/>). Compared as kept, to the
+    /// millisecond: the reader writes finer ones, and against those a kept
+    /// instant always reads as older, so every run took the report in again.
+    /// </summary>
+    public bool TakenIn(string? kept) => kept is { Length: > 0 } && string.CompareOrdinal(kept, Data.HealthDb.Iso(Finished)) >= 0;
+
+    /// <summary>
     /// Whether the reader's page for a drive this app ALSO reads itself agrees
     /// with that drive's own health log, read within two hours of it: the
     /// proof that the pass-through returns real health logs, on every report.

@@ -70,9 +70,13 @@ public static class Alerts
                     alerts.Add(new($"wear-vendor-{step}", AlertLevel.Warning, $"{drive}: its own wear estimate reached {step}%",
                         $"The drive reports {after.PercentageUsed}% of its life used."));
         }
-        else if (Hot(after) && !Hot(before))
+
+        // Without a health log of its own in this reading (none at all, or one
+        // the RST reader brings once a day), the minutes above cannot move now:
+        // Windows' sensor reading is the only temperature signal.
+        var countsMinutes = after.HasHealth && after.HealthAt == after.At;
+        if (!countsMinutes && Hot(after) && !Hot(before))
         {
-            // No health log: Windows' sensor reading is the only temperature signal.
             alerts.Add(new("warning-temperature", AlertLevel.Warning, $"{drive} is at its warning temperature",
                 $"{after.SensorTemperatureC} °C; the drive warns at {after.WarningTemperatureC} °C."));
         }

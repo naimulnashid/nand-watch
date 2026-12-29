@@ -26,6 +26,9 @@ public static class Program
     public static int Main(string[] args)
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        // Any web page can open a nandwatch: link, so one only ever opens the
+        // window: nothing in it, or beside it, is read as a flag.
+        if (args.Any(a => a.StartsWith("nandwatch:", StringComparison.OrdinalIgnoreCase))) args = [];
         return args.Contains("--tray", StringComparer.OrdinalIgnoreCase) ? TrayMain(args) : WindowMain(args);
     }
 

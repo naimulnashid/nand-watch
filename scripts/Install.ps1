@@ -148,8 +148,7 @@ Install-Folder -Folder $target -Fill {
   $intoCli = Join-Path $into 'cli'
   New-Item -ItemType Directory -Force $intoCli | Out-Null
   Copy-Item (Join-Path $cliStaging '*') $intoCli -Recurse -Force
-  # The uninstall needs the last one to remove the RST reader, from the program folder.
-  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1', 'Register-RstReader.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
+  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
   # Explorer marks every file it extracts from a downloaded zip as downloaded,
   # and SmartScreen then stops the app at each launch. Running this script is
   # the decision to install it, as it is for any installer: clear the mark on

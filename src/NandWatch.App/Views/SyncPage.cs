@@ -180,10 +180,10 @@ public sealed class SyncPage(PageContext ctx) : IPage
         {
             var row = new Grid { ColumnSpacing = 16 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.Children.Add(Parts.MonoCell(Format.When(a.At, _now, zone)));
-            var badge = a.Level == AlertLevel.Critical ? Ui.Badge("Red", Ui.BadgeKind.Bad) : Ui.Badge("Amber", Ui.BadgeKind.Caution);
+            var badge = a.Level == AlertLevel.Critical ? Ui.Badge("Critical", Ui.BadgeKind.Bad) : Ui.Badge("Warning", Ui.BadgeKind.Caution);
             badge.HorizontalAlignment = HorizontalAlignment.Left;
             badge.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(badge, 1);

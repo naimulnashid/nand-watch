@@ -64,7 +64,7 @@ internal static class HistoryCommands
         var alerts = HealthQueries.Alerts(conn, count);
         if (alerts.Count == 0) Console.WriteLine("No alerts.");
         foreach (var a in alerts)
-            Console.WriteLine($"{TimeZoneInfo.ConvertTime(a.At, TimeZoneInfo.Local):yyyy-MM-dd HH:mm}  {(a.Level == AlertLevel.Critical ? "RED  " : "AMBER")}  {a.Title}. {a.Body}");
+            Console.WriteLine($"{TimeZoneInfo.ConvertTime(a.At, TimeZoneInfo.Local):yyyy-MM-dd HH:mm}  {(a.Level == AlertLevel.Critical ? "CRITICAL" : "WARNING ")}  {a.Title}. {a.Body}");
         return 0;
     }
 
