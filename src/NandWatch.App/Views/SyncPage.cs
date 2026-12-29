@@ -94,7 +94,6 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var d = _data!;
         var zone = TimeZoneInfo.Local;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Sync Status", null));
         // The task is what collects; without it the history stops at the last time the app was open.
         if (d.Task is { Exists: false })
             page.Children.Add(Spaced(Parts.Alert("The hourly task is not registered",

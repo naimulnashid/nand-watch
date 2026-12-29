@@ -46,7 +46,6 @@ public sealed class EventsPage(PageContext ctx) : IPage
         var d = _d!;
         var zone = TimeZoneInfo.Local;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Events", null));
         page.Children.Add(StoragePanel(d, zone));
         page.Children.Add(ShutdownPanel(d));
         return page;

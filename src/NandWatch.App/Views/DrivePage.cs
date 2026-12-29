@@ -280,7 +280,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private Border TemperaturePanel(DriveDetail d)
     {
         var warning = d.Summary.Latest?.WarningTemperatureC;
-        var aside = Range("Temperature range", [2, 7, 30], _tempDays, v => _tempDays = v);
+        var aside = Range("Temperature range", [7, 30], _tempDays, v => _tempDays = v);
         if (d.Temperatures.Count == 0)
             return Ui.Panel("Temperature", null, aside, Parts.Note("No temperature readings in this range."));
         var body = new StackPanel { Spacing = 14 };

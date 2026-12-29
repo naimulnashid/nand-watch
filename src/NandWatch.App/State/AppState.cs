@@ -48,6 +48,12 @@ public sealed class AppState : IDisposable
     /// <summary>The newest good run, for the stall check.</summary>
     public DateTimeOffset? LastOk { get; private set; }
 
+    /// <summary>The newest reading of any drive, for the line beside Sync now.</summary>
+    public DateTimeOffset? LastReading { get; private set; }
+
+    /// <summary>The hourly task is there and on. True when Task Scheduler could not be asked: then the usual hour stands.</summary>
+    public bool Scheduled { get; private set; } = true;
+
     /// <summary>Raised on the UI thread after a reload: pages rebuild.</summary>
     public event Action? Changed;
 
@@ -57,14 +63,17 @@ public sealed class AppState : IDisposable
     public async Task ReloadAsync()
     {
         var path = DatabasePath;
-        var (hasData, lastOk, signature) = await Task.Run(() =>
+        var (hasData, lastOk, lastReading, scheduled, signature) = await Task.Run(() =>
         {
-            if (path is null || !File.Exists(path)) return (false, (DateTimeOffset?)null, (string?)null);
+            var on = CollectorTask.Query() is not ({ Exists: false } or { Enabled: false });
+            if (path is null || !File.Exists(path)) return (false, (DateTimeOffset?)null, (DateTimeOffset?)null, on, (string?)null);
             using var conn = HealthDb.OpenRead(path);
-            return (HealthDb.CountReadings(conn) > 0, HealthQueries.Summary(conn).LastOk, Signature(conn));
+            return (HealthDb.CountReadings(conn) > 0, HealthQueries.Summary(conn).LastOk, HealthQueries.LastReading(conn), on, Signature(conn));
         });
         HasData = hasData;
         LastOk = lastOk;
+        LastReading = lastReading;
+        Scheduled = scheduled;
         _signature = signature;
         Changed?.Invoke();
     }

@@ -35,6 +35,8 @@ public sealed class MainWindow : Window
     private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private Grid _frame = null!;
     private OnyxTopBar _topBar = null!;
+    private readonly TextBlock _readings = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true, selectable: false);
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _readingsTimer;
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _stallTimer;
 
@@ -83,6 +85,20 @@ public sealed class MainWindow : Window
         _stallTimer.Interval = TimeSpan.FromMinutes(10);
         _stallTimer.Tick += (_, _) => Stall.Check(_state.LastOk);
         _stallTimer.Start();
+        // "The next at" passes, and midnight makes a reading yesterday's, with nothing new in the history.
+        _readingsTimer = DispatcherQueue.CreateTimer();
+        _readingsTimer.Interval = TimeSpan.FromMinutes(1);
+        _readingsTimer.Tick += (_, _) => ShowReadings();
+        _readingsTimer.Start();
+    }
+
+    /// <summary>When the drives were last read and when they are next, beside Sync now on every page.</summary>
+    private void ShowReadings()
+    {
+        var now = DateTimeOffset.UtcNow;
+        _readings.Text = _state.LastReading is { } last
+            ? $"Last reading {Format.When(last, now, TimeZoneInfo.Local)} · {(_state.Scheduled ? $"next at {OverviewPage.NextRun(now):HH:mm}" : "hourly readings are off")}"
+            : "";
     }
 
     /// <summary>Raised when "Keep in the tray when closed" was changed: the tray is another process, started or told by the app.</summary>
@@ -335,7 +351,7 @@ public sealed class MainWindow : Window
             _tabs[kind] = OnyxTopBar.Tab(label, () => Navigate(new Route(target)));
             nav.Children.Add(_tabs[kind]);
         }
-        return new OnyxTopBar(nav, SettingsButton(), SetTheme, _sync);
+        return new OnyxTopBar(nav, SettingsButton(), SetTheme, _sync, _readings);
     }
 
     private OnyxSyncButton BuildSyncButton()
@@ -523,6 +539,7 @@ public sealed class MainWindow : Window
     private async void Rebuild(bool keepScroll)
     {
         var token = ++_buildToken;
+        ShowReadings();
         var offset = _scroller.VerticalOffset;
         _topBar.Visibility = _state.DataDir is null ? Visibility.Collapsed : Visibility.Visible;
 

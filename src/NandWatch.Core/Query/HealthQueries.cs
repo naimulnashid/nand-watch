@@ -250,6 +250,10 @@ public static class HealthQueries
             "SELECT (SELECT COUNT(*) FROM readings) || '|' || COALESCE((SELECT id || status FROM runs ORDER BY id DESC LIMIT 1), '');") ?? "";
 
     /// <summary>Every run the history holds: what the run log's pager counts.</summary>
+    /// <summary>When any drive was last read.</summary>
+    public static DateTimeOffset? LastReading(SqliteConnection conn) =>
+        HealthDb.Scalar<string?>(conn, "SELECT MAX(utc) FROM readings;") is { } at ? HealthDb.ParseIso(at) : null;
+
     public static int RunCount(SqliteConnection conn) => (int)HealthDb.Scalar<long>(conn, "SELECT COUNT(*) FROM runs;");
 
     /// <summary>Runs, newest first: <paramref name="limit"/> of them after skipping <paramref name="offset"/>.</summary>

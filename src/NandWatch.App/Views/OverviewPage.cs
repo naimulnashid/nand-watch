@@ -30,9 +30,7 @@ public sealed record DriveSummary(
 public sealed class OverviewPage(PageContext ctx) : IPage
 {
     private IReadOnlyList<DriveSummary> _drives = [];
-    private DateTimeOffset? _lastReading;
     private bool _rstInstalled;
-    private bool _scheduled = true;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
     public void Load()
@@ -41,9 +39,6 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         _drives = Summaries(conn, _now);
         _rstInstalled = CollectorTask.Query(CollectorTask.RstReaderName) is { Exists: true };
-        // Null when Task Scheduler could not be asked: then the usual hour stands.
-        _scheduled = CollectorTask.Query() is not ({ Exists: false } or { Enabled: false });
-        _lastReading = _drives.Select(d => d.Latest?.At).Max();
     }
 
     /// <summary>Every drive as the Overview (and the tray's tooltip) sees it, in display order.</summary>
@@ -68,16 +63,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         _now = DateTimeOffset.UtcNow;
         _drives = Views.Placeholder.Drives(_now);
-        _lastReading = _now;
     }
 
     public UIElement Build()
     {
         var page = new StackPanel();
-        var sub = _lastReading is { } last
-            ? $"Last reading {Format.When(last, _now, TimeZoneInfo.Local)} · {(_scheduled ? $"the next at {NextRun(_now):HH:mm}" : "hourly readings are off")}"
-            : null;
-        page.Children.Add(Parts.PageHead("Drives", sub));
         var delay = 0;
         foreach (var d in _drives) page.Children.Add(DriveSection(d, delay += 60));
         if (_drives.Any(d => d.Volumes.Count > 0)) page.Children.Add(FreeSpace(_drives, delay + 60));
