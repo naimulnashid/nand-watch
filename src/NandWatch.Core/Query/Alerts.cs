@@ -78,7 +78,7 @@ public static class Alerts
         if (!countsMinutes && Hot(after) && !Hot(before))
         {
             alerts.Add(new("warning-temperature", AlertLevel.Warning, $"{drive} is at its warning temperature",
-                $"{after.SensorTemperatureC} °C; the drive warns at {after.WarningTemperatureC} °C."));
+                $"{after.SensorTemperatureC}°C; the drive warns at {after.WarningTemperatureC}°C."));
         }
 
         if (usedBefore is { } ub && usedAfter is { } ua)

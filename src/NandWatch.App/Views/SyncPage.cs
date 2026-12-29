@@ -92,18 +92,18 @@ public sealed class SyncPage(PageContext ctx) : IPage
             _ => ("Stalled", Ui.BadgeKind.Bad),
         };
         var status = new StackPanel { Spacing = 10 };
-        status.Children.Add(Parts.TextValue(d.Summary.LastOk is { } last ? Format.When(last, _now, zone) : "Never"));
+        status.Children.Add(Parts.TextValue(d.Summary.LastOk is { } last ? Format.Headline(last, _now, zone) : "Never"));
         var badge = Ui.Badge(state, kind);
         badge.HorizontalAlignment = HorizontalAlignment.Left; // a StackPanel would stretch it across the card
         status.Children.Add(badge);
 
         var cards = Parts.Grid(240,
-            Parts.FigureCard("Last good run", status, d.Summary.LastOk is { } l ? Format.Ago(l, _now) : null),
+            Parts.FigureCard("Last good run", status, d.Summary.LastOk is { } l ? $"{Format.Stamp(l, zone)} · {Format.Ago(l, _now)}" : null),
             Parts.FigureCard("Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
-            Parts.FigureCard("Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.When(b, _now, zone) : "Never"),
-                "Once a day, and on Sync now: one complete file", 80),
+            Parts.FigureCard("Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.Headline(b, _now, zone) : "Never"),
+                d.Summary.LastBackup is { } b2 ? $"{Format.Stamp(b2, zone)} · {Format.Ago(b2, _now)}" : null, 80, "Written once a day and on Sync now, as one complete file."),
             Parts.FigureCard("Readings", Parts.CountValue(d.Summary.Readings),
-                $"Over {Format.Count(d.Summary.Runs)} {(d.Summary.Runs == 1 ? "run" : "runs")}" + (d.Summary.First is { } first ? $" since {Format.When(first, _now, zone)}" : ""), 120));
+                $"Over {Format.Count(d.Summary.Runs)} {(d.Summary.Runs == 1 ? "run" : "runs")}" + (d.Summary.First is { } first ? $" since {Format.Date(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(first, zone).DateTime))}" : ""), 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);
 
@@ -157,15 +157,15 @@ public sealed class SyncPage(PageContext ctx) : IPage
     /// <summary>Task Scheduler's own next run when it can be asked; else the schedule's (seven past the hour).</summary>
     private string NextRun(SyncData d, TimeZoneInfo zone) => d.Task switch
     {
-        { Exists: false } => "Not registered",
-        { Enabled: false } => "Disabled",
-        { NextRun: { } next } => Format.When(next, _now, zone),
+        { Exists: false } or { Enabled: false } => "Off",
+        { NextRun: { } next } => Format.Headline(next, _now, zone),
         _ => OverviewPage.NextRun(_now).ToString("HH:mm"),
     };
 
     /// <summary>The schedule, and the task's last result when it was not a success (0) or "still running" (0x41301).</summary>
-    private static string NextRunLine(SyncData d) =>
-        "Hourly at seven past, and at sign-in" + (d.Task is { Exists: true, LastResult: not 0 and not 0x41301 } t
+    private static string NextRunLine(SyncData d) => d.Task is { Exists: false } ? "Its task is not registered"
+        : d.Task is { Enabled: false } ? "Its task is disabled in Task Scheduler"
+        : "Hourly at seven past, and at sign-in" + (d.Task is { Exists: true, LastResult: not 0 and not 0x41301 } t
             ? $". The task's last result was 0x{t.LastResult:X}."
             : "");
 
@@ -176,10 +176,10 @@ public sealed class SyncPage(PageContext ctx) : IPage
         foreach (var a in alerts)
         {
             var row = new Grid { ColumnSpacing = 16 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(Parts.MonoCell(Format.When(a.At, _now, zone)));
+            row.Children.Add(Parts.MonoCell(Format.Stamp(a.At, zone)));
             var badge = a.Level == AlertLevel.Critical ? Ui.Badge("Critical", Ui.BadgeKind.Bad) : Ui.Badge("Warning", Ui.BadgeKind.Caution);
             badge.HorizontalAlignment = HorizontalAlignment.Left;
             badge.VerticalAlignment = VerticalAlignment.Top;
@@ -198,24 +198,38 @@ public sealed class SyncPage(PageContext ctx) : IPage
     private UIElement RunsTable(IReadOnlyList<RunRow> runs, TimeZoneInfo zone)
     {
         var table = new DataTable([new Column("Started"), new Column("Trigger", Left: true), new Column("Status", Left: true),
-            new Column("Drives"), new Column("Time"), new Column("Backup", Left: true), new Column("Notes", Left: true)]);
+            new Column("Drives"), new Column("Time"), new Column("Backup", Left: true), new Column("Notes", Left: true, Star: true)]);
         foreach (var r in runs)
         {
             var kind = r.Status switch { "ok" => Ui.BadgeKind.Ok, "partial" => Ui.BadgeKind.Caution, "running" => Ui.BadgeKind.Plain, _ => Ui.BadgeKind.Bad };
             var notes = DataTable.Cell(r.Error ?? "", OnyxTheme.TextDimBrush, numeric: false);
             if (r.Error is { } e) Ui.SetTip(notes, e);
             table.AddRow([
-                Parts.MonoCell(Format.When(r.Started, _now, zone)),
-                DataTable.Cell(r.Trigger, OnyxTheme.TextDimBrush, numeric: false),
-                Ui.Badge(r.Status, kind),
+                Parts.MonoCell(Format.Stamp(r.Started, zone)),
+                DataTable.Cell(TriggerName(r.Trigger), OnyxTheme.TextDimBrush, numeric: false),
+                Ui.Badge(r.Status == "ok" ? "OK" : Sentence(r.Status), kind),
                 DataTable.Cell(r.DrivesRead.ToString()),
                 DataTable.Cell(r.DurationMs is { } ms ? $"{ms} ms" : "", OnyxTheme.TextDimBrush),
-                DataTable.Cell(r.Backup ?? "", r.Backup is { } bk && bk != "ok" ? OnyxTheme.DangerBrush : OnyxTheme.TextDimBrush, numeric: false),
+                DataTable.Cell(r.Backup switch { null => "–", "ok" => "OK", var other => Sentence(other) },
+                    r.Backup switch { null => OnyxTheme.TextFaintBrush, "ok" => OnyxTheme.TextDimBrush, _ => OnyxTheme.DangerBrush }, numeric: false),
                 notes,
             ]);
         }
         return table.BuildAbovePager();
     }
+
+    /// <summary>Why a run happened, as its log line keeps it, in words.</summary>
+    private static string TriggerName(string trigger) => trigger switch
+    {
+        "app" => "App opened",
+        "sync" => "Sync now",
+        "rst" => "RST read",
+        "cli" => "Command line",
+        "logon" => "Sign-in",
+        _ => Sentence(trigger),
+    };
+
+    private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     private UIElement RefusalsTable(IReadOnlyList<RefusalRow> refusals, TimeZoneInfo zone)
     {
@@ -226,7 +240,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             var error = r.Error.Replace(".; ", "; ");
             var said = DataTable.Cell(error, OnyxTheme.TextDimBrush, numeric: false);
             Ui.SetTip(said, error);
-            table.AddRow([DataTable.Cell(Ratings.DisplayName(r.Model), numeric: false), DataTable.Cell(r.Request, numeric: false), Parts.MonoCell(Format.When(r.First, _now, zone)),
+            table.AddRow([DataTable.Cell(Ratings.DisplayName(r.Model), numeric: false), DataTable.Cell(r.Request, numeric: false), Parts.MonoCell(Format.Stamp(r.First, zone)),
                 Parts.MonoCell(r.Firmware), said]);
         }
         return table.Build();
@@ -243,6 +257,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(Ui.Text(label, TextStyle.Small, 500, OnyxTheme.TextDimBrush));
             var p = Parts.MonoCell(path);
+            Ui.SetTip(p, path);
             Grid.SetColumn(p, 1);
             grid.Children.Add(p);
             if (folder is not null)

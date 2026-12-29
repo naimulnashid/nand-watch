@@ -80,7 +80,6 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var delay = 0;
         foreach (var d in _drives) page.Children.Add(DrivePanel(d, delay += 60));
         if (_drives.Any(d => d.Volumes.Count > 0)) page.Children.Add(FreeSpacePanel(_drives, delay + 60));
-        page.Children.Add(Parts.Note("Terabytes here are decimal (10^12 bytes), the unit endurance ratings use. HWiNFO and similar tools show binary TiB as \"TBytes\", about 10% lower for the same bytes."));
         return page;
     }
 
@@ -118,12 +117,13 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             var used = life.UsedByWritesPercent;
             body.Children.Add(Parts.Grid(220,
                 Parts.FigureCard("Life used by writes",
-                    used is { } u ? Parts.NumberValue((double)u, v => v.ToString("N1"), "%", OnyxTheme.AccentBrightBrush) : Parts.TextValue("No rating"),
+                    used is { } u ? Parts.NumberValue((double)u, v => v.ToString("N1"), "%", OnyxTheme.AccentBrightBrush) : Parts.TextValue("–"),
                     used is null ? $"{Format.BytesText((double)life.WrittenTb * 1e12)} written; no endurance rating is known for this model"
-                                 : $"{Format.BytesText((double)life.WrittenTb * 1e12)} of {Format.Tbw(life.RatedTbw!.Value)} written", delay),
-                Parts.FigureCard("The drive's own estimate",
+                                 : $"{Format.BytesText((double)life.WrittenTb * 1e12)} of {Format.Tbw(life.RatedTbw!.Value)} written", delay,
+                    "Bytes written against the maker's endurance rating. Terabytes are decimal (10^12 bytes), as ratings are; HWiNFO and similar tools show binary ones, about 10% lower for the same bytes."),
+                Parts.FigureCard("Drive's own estimate",
                     Parts.NumberValue(latest.PercentageUsed ?? 0, v => Math.Round(v).ToString("N0"), "% used"),
-                    "Its Percentage Used: whole steps, and it can pass 100", delay + 40),
+                    null, delay + 40, "The drive's own Percentage Used, worked out by its maker. It moves in whole steps and can pass 100%."),
                 Parts.FigureCard("Spare blocks",
                     Parts.NumberValue(latest.AvailableSpare ?? 0, v => Math.Round(v).ToString("N0"), "%",
                         latest.AvailableSpare <= latest.SpareThreshold ? OnyxTheme.DangerBrush : null),
@@ -131,13 +131,14 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                 TemperatureCard(latest, delay + 120)));
 
             body.Children.Add(Parts.Grid(220,
-                Parts.FigureCard("Pace", PaceValue(life), PaceLine(life, d.HistoryDays), delay + 160),
+                Parts.FigureCard("Pace", PaceValue(life), PaceLine(life, d.HistoryDays), delay + 160,
+                    "When the 30-day and the 90-day pace meet the rating; the drive's page has the dates. The rating is the warranty's limit, not a failure date."),
                 Parts.FigureCard("Power-on time", Parts.CountValue(latest.PowerOnHours ?? 0, "h"),
                     latest.PowerCycles is { } cycles ? $"Over {Format.Count(cycles)} power cycles" : null, delay + 200),
                 Parts.FigureCard("Unsafe shutdowns", Parts.CountValue(latest.UnsafeShutdowns ?? 0),
-                    "Power lost without a clean shutdown, over the drive's life", delay + 240),
+                    null, delay + 240, "Times the drive lost power without being told first, over its whole life."),
                 Parts.FigureCard("Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? OnyxTheme.DangerBrush : null),
-                    latest.MediaErrors > 0 ? "Data the drive could not read back. Back up now." : "Data the drive could not read back", delay + 280)));
+                    latest.MediaErrors > 0 ? "Back up now" : null, delay + 280, "Data the drive could not read back, over its whole life.")));
         }
         else
         {
@@ -166,25 +167,23 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var hot = latest?.SensorTemperatureC is { } t && latest.WarningTemperatureC is { } w && t >= w;
         return Parts.FigureCard("Temperature",
-            latest?.SensorTemperatureC is { } c ? Parts.NumberValue(c, v => Math.Round(v).ToString("N0"), "°C", hot ? OnyxTheme.WarningBrush : null) : Parts.TextValue("Not reported"),
-            latest?.WarningTemperatureC is { } warn ? $"The drive warns at {warn} °C" : null, delay);
+            latest?.SensorTemperatureC is { } c ? Parts.NumberValue(c, v => Math.Round(v).ToString("N0"), "°C", hot ? OnyxTheme.WarningBrush : null) : Parts.TextValue("–"),
+            latest?.WarningTemperatureC is { } warn ? $"The drive warns at {warn}°C" : latest?.SensorTemperatureC is null ? "Not reported by the drive" : null, delay);
     }
 
     private static UIElement PaceValue(LifeEstimate life) => life.Rate30 is { } rate
-        ? Parts.NumberValue((double)(rate.TbPerDay * 1000), v => v.ToString("N1"), "GB a day")
+        ? Parts.NumberValue((double)(rate.TbPerDay * 1000), v => v.ToString("N1"), "GB/day")
         : Parts.TextValue("Not yet");
 
     private static string PaceLine(LifeEstimate life, int historyDays)
     {
         if (life.Rate30 is null) return $"Needs {Projection.MinimumHistory.TotalDays:0} days of history; {(historyDays < 1 ? "under a day" : historyDays == 1 ? "1 day" : $"{historyDays} days")} so far";
-        var span = $"over the last {life.Rate30.SpanDays:0} days";
+        var span = $"Over the last {life.Rate30.SpanDays:0} days";
         if (life.End30 is null) return life.RatedTbw is null ? span : $"{span}; at this pace the rating is more than a century away";
-        var range = life.End90 is { } e90 && e90 != life.End30 ? $"{Format.Date(Min(life.End30.Value, e90))} to {Format.Date(Max(life.End30.Value, e90))}" : Format.Date(life.End30.Value);
-        return $"{span}. The rating is reached {range} (30- and 90-day pace). TBW is the warranty's limit, not a failure date.";
+        // The years: an estimate from two paces is no better than that, and the drive's page has the dates.
+        var (from, to) = (life.End30.Value.Year, (life.End90 ?? life.End30.Value).Year);
+        return $"{span}\nRating reached in {(from == to ? from : $"{Math.Min(from, to)} to {Math.Max(from, to)}")}";
     }
-
-    private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
-    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 
     /// <summary>Every volume's free space as a ring, side by side, in the drives' order.</summary>
     private static Border FreeSpacePanel(IReadOnlyList<DriveSummary> drives, int delay)

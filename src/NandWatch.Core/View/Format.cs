@@ -38,7 +38,7 @@ public static class Format
 
     public static string Percent(double p, int decimals = 1) => p.ToString("N" + decimals, En) + "%";
 
-    public static string Temperature(short? c) => c is null ? "not reported" : $"{c} °C";
+    public static string Temperature(short? c) => c is null ? "not reported" : $"{c}°C";
 
     /// <summary>A local time the way the app writes it: 24-hour, the date only when it is not today.</summary>
     public static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
@@ -49,6 +49,16 @@ public static class Format
         if (local.Date == today.AddDays(-1)) return "yesterday " + local.ToString("HH:mm", En);
         return local.ToString("yyyy-MM-dd HH:mm", En);
     }
+
+    /// <summary>A time in a table or a log: always the date too, "2026-12-29 21:07".</summary>
+    public static string Stamp(DateTimeOffset at, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd HH:mm", En);
+
+    /// <summary>
+    /// A time as a card's figure, short enough never to be cut: "21:07" within
+    /// half a day either way, else "26 Dec". The line under it carries the rest.
+    /// </summary>
+    public static string Headline(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTime(at, zone).ToString((at - now).Duration() < TimeSpan.FromHours(12) ? "HH:mm" : "d MMM", En);
 
     /// <summary>How long ago, coarsely: "just now", "12 min ago", "3 h ago", "4 days ago".</summary>
     public static string Ago(DateTimeOffset at, DateTimeOffset now)

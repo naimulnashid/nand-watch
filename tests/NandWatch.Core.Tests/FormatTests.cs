@@ -35,6 +35,18 @@ public class FormatTests
     }
 
     [Fact]
+    public void A_cards_time_is_short_and_a_tables_is_whole()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC+6", TimeSpan.FromHours(6), "UTC+6", "UTC+6");
+        var now = new DateTimeOffset(2026, 10, 24, 17, 40, 0, TimeSpan.Zero);   // 23:40 local
+        Assert.Equal("23:07", Format.Headline(now.AddMinutes(-33), now, zone));
+        Assert.Equal("00:07", Format.Headline(now.AddMinutes(27), now, zone));   // tomorrow, and still just a time
+        Assert.Equal("23 Oct", Format.Headline(now.AddHours(-24), now, zone));
+        Assert.Equal("2026-10-24 23:07", Format.Stamp(now.AddMinutes(-33), zone));
+        Assert.Equal("41°C", Format.Temperature(41));
+    }
+
+    [Fact]
     public void Ago_is_coarse()
     {
         var now = DateTimeOffset.UnixEpoch.AddDays(10);

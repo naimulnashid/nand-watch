@@ -266,9 +266,9 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         body.Children.Add(new TimeLineChart(
             [new LineSeries("Temperature", OnyxTheme.AccentColor, Series.Runs(d.Temperatures, WriteHistory.ShortInterval))],
             HealthQueries.WindowStart(_now, _tempDays, _first), _now, Math.Max(max, warning ?? 0),
-            v => $"{v:0} °C", v => $"{v:0} °C",
-            warning is { } w ? [new Reference(w, $"Warns at {w} °C", OnyxTheme.WarningBrush)] : null));
-        body.Children.Add(Parts.Note($"Highest {max:0} °C, lowest {d.Temperatures.Min(p => p.Value):0} °C, over {d.Temperatures.Count} readings."));
+            v => $"{v:0}°C", v => $"{v:0}°C",
+            warning is { } w ? [new Reference(w, $"Warns at {w}°C", OnyxTheme.WarningBrush)] : null));
+        body.Children.Add(Parts.Note($"Highest {max:0}°C, lowest {d.Temperatures.Min(p => p.Value):0}°C, over {d.Temperatures.Count} readings."));
         return Ui.Panel("Temperature", null, aside, body);
     }
 

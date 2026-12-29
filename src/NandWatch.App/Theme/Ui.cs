@@ -465,7 +465,7 @@ public static class Ui
         button.PointerEntered += (_, _) => { if (button.IsEnabled) button.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0); };
         if (OnyxTheme.IsLight) button.Shadow = Shadow();
         button.PointerExited += (_, _) => button.Translation = Vector3.Zero;
-        return button;
+        return OnyxCursor.Hand(button);
     }
 
     /// <summary>A text link in the accent colour, like "← All projects".</summary>
@@ -481,7 +481,7 @@ public static class Ui
         link.Resources["HyperlinkButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
         link.Resources["HyperlinkButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
         link.Click += (_, _) => onClick();
-        return link;
+        return OnyxCursor.Hand(link);
     }
 
     /* ------------------------------------------------------------- Motion */

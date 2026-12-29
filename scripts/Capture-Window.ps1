@@ -67,7 +67,9 @@ public static class WindowCapture {
       g.ReleaseHdc(dc);
       var area = new Rectangle(origin.X - r.L, origin.Y - r.T, c.R - c.L, c.B - c.T);
       area.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height));
-      using (var client = bmp.Clone(area, bmp.PixelFormat)) client.Save(path, ImageFormat.Png);
+      // Without the alpha channel: PrintWindow leaves a few pixels of a rounded
+      // edge see-through, which a viewer shows as white specks on black.
+      using (var client = bmp.Clone(area, PixelFormat.Format24bppRgb)) client.Save(path, ImageFormat.Png);
     }
   }
 }

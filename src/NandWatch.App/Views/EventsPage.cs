@@ -77,7 +77,7 @@ public sealed class EventsPage(PageContext ctx) : IPage
                 var what = DataTable.Cell(SystemEvents.Describe(g.Provider, g.Id), numeric: false);
                 Ui.SetTip(what, $"{g.Provider}, event {g.Id}");
                 table.AddRow([what, badge, DataTable.Cell(Format.Count(g.Count)),
-                    Parts.MonoCell(Format.When(g.First, _now, zone)), Parts.MonoCell(Format.When(g.Last, _now, zone))]);
+                    Parts.MonoCell(Format.Stamp(g.First, zone)), Parts.MonoCell(Format.Stamp(g.Last, zone))]);
             }
             block.Children.Add(table.Build());
             body.Children.Add(block);

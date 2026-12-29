@@ -8,10 +8,11 @@ namespace NandWatch.App.Controls;
 /// <summary>
 /// A column: its header, an optional info tip, a width, which side it aligns
 /// to (text left, figures right, by default the first column only is left),
-/// and for a sortable column the click and whether it is the sorted one.
+/// for a sortable column the click and whether it is the sorted one, and whether
+/// it takes the spare width (the first column does when none says so).
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null)
+    Action? OnSort = null, string? SortMark = null, bool Star = false)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 }
@@ -20,7 +21,7 @@ public sealed record Column(string Header, (string Label, string Text)? Tip = nu
 /// A data table in the dashboard's style: small uppercase headers, figures
 /// right-aligned in tabular digits, rows ruled faintly and lit on hover, and a
 /// footer row ruled a shade brighter. It never scrolls sideways: it takes
-/// its panel's width, and the first column - the star one, holding a name -
+/// its panel's width, and one column - the first, holding a name, or the one marked Star -
 /// gives up the space, its text trimmed to an ellipsis. A cell whose text can
 /// be trimmed should carry its full text as a tooltip.
 /// </summary>
@@ -36,11 +37,12 @@ public sealed class DataTable
     public DataTable(IReadOnlyList<Column> columns)
     {
         _columns = columns.ToList();
+        var star = Math.Max(0, _columns.FindIndex(c => c.Star));
         for (var i = 0; i < _columns.Count; i++)
         {
             _grid.ColumnDefinitions.Add(new ColumnDefinition
             {
-                Width = _columns[i].Width is { } w ? new GridLength(w) : i == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto,
+                Width = _columns[i].Width is { } w ? new GridLength(w) : i == star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto,
             });
         }
         AddHeader();

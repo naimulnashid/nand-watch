@@ -49,7 +49,9 @@ public static class Parts
     public static StackPanel NumberValue(double value, Func<double, string> format, string? unit, Brush? brush = null)
     {
         var size = OnyxText.Size(TextStyle.Stat);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = size * 0.12 };
+        // A percent or degree sign belongs to its number; a word stands apart from it.
+        var attached = unit is not null && unit[0] is '%' or '°';
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = attached ? 0 : size * 0.12 };
         var number = Ui.Text("", TextStyle.Stat, 650, brush ?? OnyxTheme.TextBrush, -0.035, numeric: true);
         CountUp.Apply(number, value, format);
         row.Children.Add(number);
@@ -73,8 +75,12 @@ public static class Parts
     public static TextBlock TextValue(string text, Brush? brush = null) =>
         Ui.Text(text, TextStyle.Stat, 650, brush ?? OnyxTheme.TextBrush, -0.035, numeric: true);
 
-    /// <summary>A figure card: label, a value, a line under it.</summary>
-    public static Border FigureCard(string label, UIElement value, string? sub, int delay = 0)
+    /// <summary>
+    /// A figure card: label, a value, a line under it. What the figure means,
+    /// where the label does not say it, is <paramref name="tip"/>: on hover and
+    /// to a screen reader, not a line on every card (rulebook: ui, "Text").
+    /// </summary>
+    public static Border FigureCard(string label, UIElement value, string? sub, int delay = 0, string? tip = null)
     {
         var stack = new StackPanel();
         stack.Children.Add(StatLabel(label));
@@ -87,6 +93,11 @@ public static class Parts
             stack.Children.Add(s);
         }
         var card = Ui.Card(stack, new Thickness(25.6), hover: true);
+        if (tip is not null)
+        {
+            Ui.SetTip(card, tip);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(stack.Children[0], tip);
+        }
         Ui.Rise(card, delay);
         return card;
     }
