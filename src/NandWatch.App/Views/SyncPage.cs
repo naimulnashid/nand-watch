@@ -139,15 +139,12 @@ public sealed class SyncPage(PageContext ctx) : IPage
         string? Line(string label, string? value) => value is null ? null : $"{label}: {value}";
         foreach (var line in new[]
         {
-            Line("Task", t.Enabled ? "installed, daily at 12:37 and on Read now, as SYSTEM" : "installed but disabled in Task Scheduler"),
+            Line("Task", t.Enabled ? "installed, daily at 12:37 and on Sync now, as SYSTEM" : "installed but disabled in Task Scheduler"),
             Line("Last run", t.LastRun is { } last ? Format.When(last, _now, zone) + (t.LastResult is 0 or 0x41301 ? "" : $", result 0x{t.LastResult:X}") : "never"),
             Line("Next run", t.NextRun is { } next ? Format.When(next, _now, zone) : null),
             Line("Its newest report", d.RstReport is { } r ? Format.When(r, _now, zone) : "none yet"),
         }.OfType<string>())
             body.Children.Add(Ui.Text(line, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
-        var read = OverviewPage.ReadNowLink(ctx);
-        read.Margin = new Thickness(0, 6, 0, 0);
-        body.Children.Add(read);
         return Ui.Panel("Intel RST reader", null, null, body);
     }
 

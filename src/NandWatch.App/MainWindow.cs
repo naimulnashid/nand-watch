@@ -351,13 +351,14 @@ public sealed class MainWindow : Window
         if (_syncing || _state.DataDir is null) return;
         _syncing = true;
         _sync.Busy("Reading…");
-        var result = await _state.CollectAsync("sync", backup: true);
+        var (result, missed) = await _state.SyncAsync();
         var ok = result is { ExitCode: 0 };
         _syncing = false;
-        _sync.Done(ok ? "Up to date" : "Sync failed", ok);
+        _sync.Done(!ok ? "Sync failed" : missed is null ? "Up to date" : "Partly read", ok);
         var detail = result is null ? "No data folder is set." : $"{result.Status}: {result.DrivesRead} drive(s), backup {result.Backup ?? "not due"}, {result.DurationMs} ms. {string.Join(" ", result.Notes)}";
         ToolTipService.SetToolTip(_sync, Ui.TipContent(detail));
         if (!ok) await Shell.ShowMessage(this, "Sync failed", detail);
+        else if (missed is { TurnedOff: false }) await Shell.ShowMessage(this, "Not every drive was read in full", $"{missed.Text} Everything else was read.");
     }
 
     private readonly TextBlock _zoomText = Ui.Text("", TextStyle.Small, 600, OnyxTheme.TextBrush, numeric: true, selectable: false);

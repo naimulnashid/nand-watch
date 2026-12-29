@@ -171,7 +171,9 @@ public sealed class TrayProcess : IDisposable
         _syncing = true;
         try
         {
-            await _state.CollectAsync("sync", backup: true);
+            // A failed collection raises its own alert; this it would not know.
+            if (await _state.SyncAsync() is { Result.ExitCode: 0, Missed: { TurnedOff: false } missed })
+                NandWatch.Windows.Notify.Toasts.Show("Not every drive was read in full", missed.Text);
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
         {

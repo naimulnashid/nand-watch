@@ -16,7 +16,8 @@ namespace NandWatch.Windows.Collect;
 /// <param name="Trigger">Why this run: scheduled (the hourly and sign-in task), app, sync or cli. Stored with the run.</param>
 /// <param name="ForceBackup">Write the backup even if today's exists (Sync now).</param>
 /// <param name="RetryRefused">Forget every remembered refusal and ask again.</param>
-public sealed record CollectOptions(string Trigger, bool ForceBackup = false, bool RetryRefused = false);
+/// <param name="Note">Said with the run's own notes: what went wrong before it (Sync now's RST read).</param>
+public sealed record CollectOptions(string Trigger, bool ForceBackup = false, bool RetryRefused = false, string? Note = null);
 
 /// <param name="ExitCode">0 ran (fully or partly) or was skipped; 1 failed; 2 no data folder.</param>
 /// <param name="Alerts">What this run raised (kept in the history, and shown as notifications unless they are off).</param>
@@ -92,6 +93,7 @@ public static class Collector
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
         var notes = new List<string>();
+        if (options.Note is { } note) notes.Add(note);
         SqliteConnection opened;
         try { opened = LiveFolder.Open(dataDir, AppPaths.AllowSystemDrive, notes.Add); }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)

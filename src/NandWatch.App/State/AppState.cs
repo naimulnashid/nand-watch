@@ -71,31 +71,62 @@ public sealed class AppState : IDisposable
 
     /// <summary>
     /// One collector run, in this process, off the UI thread: the same code the
-    /// hourly task runs. "app" on opening, "sync" for Sync now (which also
-    /// writes the backup).
+    /// hourly task runs. "app" on opening, "sync" for Sync now.
     /// </summary>
-    public async Task<CollectResult?> CollectAsync(string trigger, bool backup)
+    public async Task<CollectResult?> CollectAsync(string trigger, bool backup, string? note = null)
     {
         if (DataDir is null) return null;
-        var result = await Task.Run(() => Collector.Run(new CollectOptions(trigger, ForceBackup: backup)));
+        var result = await Task.Run(() => Collector.Run(new CollectOptions(trigger, ForceBackup: backup, Note: note)));
         await ReloadAsync();
         return result;
     }
 
     /// <summary>
-    /// Read now, for a drive behind Intel RST: starts the elevated reader's
-    /// task (no prompt: the user may run it), waits for a newer report (at
-    /// most a minute; a run takes a second or two), then collects, which
-    /// folds the report into the history. Null when it worked, else why not.
+    /// Sync now, the window's and the tray's: every drive in full, and the
+    /// backup. A drive whose health log only the elevated RST reader can get
+    /// is read through it first, and the collection then takes its report in.
+    /// The reader failing never stops the collection; it is said beside it.
     /// </summary>
-    public async Task<string?> ReadThroughRstAsync()
+    public async Task<SyncOutcome> SyncAsync()
     {
+        var models = await Task.Run(NeedRst);
+        var missed = models.Count == 0 ? null : await ReadThroughRstAsync(string.Join(", ", models));
+        return new SyncOutcome(await CollectAsync("sync", backup: true, missed?.Text), missed);
+    }
+
+    /// <summary>The drives that refused their health log, when the reader that can get it is installed.</summary>
+    private IReadOnlyList<string> NeedRst()
+    {
+        if (DatabasePath is not { } path || !File.Exists(path) || CollectorTask.Query(CollectorTask.RstReaderName) is not { Exists: true }) return [];
+        try
+        {
+            using var conn = HealthDb.OpenRead(path);
+            return [.. HealthQueries.Refusals(conn).Where(r => r.Request == Collector.HealthRequest).Select(r => Core.Drives.Ratings.DisplayName(r.Model)).Distinct()];
+        }
+        catch (SqliteException) { return []; }
+    }
+
+    /// <summary>
+    /// Starts the elevated reader's task (no prompt: the user may run it) and
+    /// waits for a newer report, at most half a minute; a run takes a second or
+    /// two. Null when it came, else what to say.
+    /// </summary>
+    private static async Task<RstMissed?> ReadThroughRstAsync(string drives)
+    {
+        RstMissed Missed(string why, bool off = false) => new($"{drives}: the health log was not read. {why}", off);
+        if (CollectorTask.Query(CollectorTask.RstReaderName) is { Enabled: false })
+            return Missed($"The \"{CollectorTask.RstReaderName}\" task is turned off in Task Scheduler.", off: true);
         var before = ReportTime();
-        if (CollectorTask.Run(CollectorTask.RstReaderName) is { } why) return why;
-        for (var i = 0; i < 60 && ReportTime() == before; i++) await Task.Delay(1000);
-        if (ReportTime() == before) return "The RST reader did not finish within a minute. See its task in Task Scheduler.";
-        var result = await CollectAsync("rst", backup: false);
-        return result is { ExitCode: 0 } ? null : result?.Status ?? "No data folder is set.";
+        if (CollectorTask.Run(CollectorTask.RstReaderName) is { } why) return Missed(why);
+        for (var i = 0; i < 120; i++)
+        {
+            await Task.Delay(250);
+            if (ReportTime() != before) return null;
+            // A few seconds in and no longer running: it will write none.
+            if (i > 20 && i % 4 == 0 && CollectorTask.Query(CollectorTask.RstReaderName) is { Running: false })
+                return ReportTime() != before ? null : Missed("The RST reader ended without a new report. Sync Status shows its last result.");
+        }
+        return Missed("The RST reader did not finish within half a minute.");
     }
 
     private static DateTimeOffset? ReportTime()
@@ -181,3 +212,9 @@ public sealed class AppState : IDisposable
 
     public void Dispose() => _watcher?.Dispose();
 }
+
+/// <param name="Missed">The drives' health log the RST reader did not bring; null when it did, or none needs it.</param>
+public sealed record SyncOutcome(CollectResult? Result, RstMissed? Missed);
+
+/// <param name="TurnedOff">The reader's task is disabled: someone's choice, so it is said but raises no dialog.</param>
+public sealed record RstMissed(string Text, bool TurnedOff);

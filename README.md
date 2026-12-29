@@ -166,7 +166,7 @@ requests.
 ## Usage
 
 Open **NAND Watch** from the Start menu. It reads the drives when it opens;
-**Sync now** reads them again and writes the backup. **Charts and history**
+**Sync now** reads them again, in full, and writes the backup. **Charts and history**
 on a drive's panel opens its page of charts. The settings menu (the gear) has
 the theme, zoom, notifications, the optional tray and start at login, and
 the data and log folders. The tray icon, when it is on, is a small process of
@@ -229,8 +229,8 @@ any terminal:
 Delete `C:\Temp\rst` afterwards: the raw report holds the drives' identifiers.
 Then install it by running the installer again with `-RstReader` (one
 administrator approval). It goes under `%ProgramFiles%\NAND Watch`, runs as
-SYSTEM daily at 12:37, and **Read health log now** in the app runs it at
-once. Uninstalling removes it, with one more approval.
+SYSTEM daily at 12:37, and **Sync now** runs it too. Uninstalling removes it,
+with one more approval.
 
 ### Why the figures can differ from other tools
 

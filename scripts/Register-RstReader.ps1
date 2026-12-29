@@ -9,7 +9,7 @@
 
     NAND Watch RST Reader   as SYSTEM, once a day at 12:37 (or at the next
                             start when the PC was off), and whenever the app's
-                            "Read now" starts it. Runs
+                            "Sync now" starts it. Runs
                             %ProgramFiles%\NAND Watch\NandWatchRstReader.exe,
                             which sends each NVMe drive behind Intel RST one
                             command, Get Log Page 02h (the health log), and

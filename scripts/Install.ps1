@@ -246,7 +246,7 @@ if ($RstReader) {
   Write-Host 'Installing the RST reader under Program Files: Windows will ask for administrator approval.'
   $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $elevated -Wait -PassThru
   if ($p.ExitCode -ne 0) { throw "Installing the RST reader failed (exit $($p.ExitCode)). The rest of NAND Watch is installed and works without it." }
-  Write-Host 'The RST reader is installed. Its first read lands at the next collection, or press Read now in the app.' -ForegroundColor Green
+  Write-Host 'The RST reader is installed. Its first read lands at the next collection, or press Sync now in the app.' -ForegroundColor Green
 }
 
 Write-Host ("Installed to {0} ({1:N0} MB), with a Start menu shortcut and an Installed apps entry. The command line is {2}." -f $target, ($bytes / 1MB), $cli) -ForegroundColor Green

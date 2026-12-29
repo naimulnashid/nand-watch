@@ -94,26 +94,6 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         .ThenBy(d => d.Volumes.Count > 0 ? d.Volumes.Min(v => v.Letter) : "~")
         .ToList();
 
-    /// <summary>
-    /// Read now: the RST reader's task, started without a prompt, then a
-    /// collection to fold its page in. The page refreshes when it lands.
-    /// </summary>
-    public static HyperlinkButton ReadNowLink(PageContext ctx)
-    {
-        HyperlinkButton? link = null;
-        link = Ui.Link("Read health log now", async () =>
-        {
-            var label = (TextBlock)link!.Content;
-            link.IsEnabled = false;
-            label.Text = "Reading through Intel RST…";
-            var why = await ctx.State.ReadThroughRstAsync();
-            label.Text = "Read health log now";
-            link.IsEnabled = true;
-            if (why is not null) await Shell.ShowMessage(ctx.Window, "The RST reader did not read the drive", why);
-        });
-        return link;
-    }
-
     /// <summary>The scheduled task's next hourly run, at seven past.</summary>
     public static DateTime NextRun(DateTimeOffset now)
     {
@@ -164,7 +144,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             body.Children.Add(Parts.Note(d.HealthRefused is null
                 ? "No health log has been read from this drive yet. Temperature, free space and its error log are recorded every hour."
                 : _rstInstalled
-                    ? "Intel RST does not pass this drive's health log on to a standard account. The RST reader is installed and reads it once a day; its first read has not landed yet (Read now fetches it). Temperature, free space and the error log are recorded every hour."
+                    ? "Intel RST does not pass this drive's health log on to a standard account. The RST reader is installed and reads it once a day; its first read has not landed yet (Sync now fetches it). Temperature, free space and the error log are recorded every hour."
                     : "Intel RST does not pass this drive's health log on to a standard account, so its wear, data written and spare are not recorded yet. Temperature, free space and the error log are recorded every hour. scripts\\Install.ps1 -RstReader adds a daily read through Intel RST (one administrator approval)."));
             body.Children.Add(Parts.Grid(220,
                 TemperatureCard(latest, delay),
@@ -174,18 +154,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                     delay + 40)));
         }
 
-        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, HorizontalAlignment = HorizontalAlignment.Right };
-        if (d.HealthRefused is not null && _rstInstalled)
-        {
-            var readNow = ReadNowLink(ctx);
-            readNow.VerticalAlignment = VerticalAlignment.Center;
-            links.Children.Add(readNow);
-        }
         // The way into a drive's history is the panel's one action, so it is the accent button, not a link.
         var open = Ui.Button("Charts and history →", primary: true);
+        open.HorizontalAlignment = HorizontalAlignment.Right;
         open.Click += (_, _) => ctx.Navigate(new Route(PageKind.Drive, d.Drive.Id));
-        links.Children.Add(open);
-        body.Children.Add(links);
+        body.Children.Add(open);
         return Ui.Panel(d.Drive.Title, subtitle.Length > 0 ? subtitle : null, Status(d), body);
     }
 
