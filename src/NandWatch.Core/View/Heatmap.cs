@@ -12,6 +12,17 @@ public sealed record HeatmapBlock(
     int ActiveDays);
 
 /// <summary>
+/// How a day's value picks its step. <c>Even</c>: fifths of the peak, the
+/// default. <c>Root</c>: fifths of its square root, for a measure whose
+/// heaviest day is many times an ordinary one (bytes), where fifths leave
+/// nearly every day on the palest step. Neither caps: the top step is the peak.
+/// </summary>
+public enum HeatmapScale { Even, Root }
+
+/// <summary>One legend step: how many recorded days it holds, and the values it covers (over <c>Above</c>, up to <c>UpTo</c>). Step 0 is the recorded zeros.</summary>
+public sealed record HeatmapStep(int Level, int Days, long Above, long UpTo);
+
+/// <summary>
 /// Calendar arithmetic for the activity heat map (rulebook: components,
 /// "Heat map"). The same rules as reference/web/heatmapRules.ts, one for one, so a
 /// day lands in the same cell on every platform.
@@ -133,7 +144,28 @@ public static class Heatmap
         return y1 == y2 ? $"{Short(block.First)} - {Short(block.Last)} {y2}" : $"{Short(block.First)} {y1} - {Short(block.Last)} {y2}";
     }
 
-    /// <summary>Ramp step 0 to 5. 0 is a recorded zero; 1 to 5 split the range in fifths of the peak.</summary>
-    public static int Level(long value, long max) =>
-        value <= 0 || max <= 0 ? 0 : Math.Clamp((int)Math.Ceiling(value / (double)max * 5), 1, 5);
+    /// <summary>Ramp step 0 to 5. 0 is a recorded zero; 1 to 5 split the range up to the peak, evenly or by its square root.</summary>
+    public static int Level(long value, long max, HeatmapScale scale = HeatmapScale.Even)
+    {
+        if (value <= 0 || max <= 0) return 0;
+        var share = value / (double)max;
+        if (scale == HeatmapScale.Root) share = Math.Sqrt(share);
+        // The hair off keeps a value that sits exactly on a step's edge in that step.
+        return Math.Clamp((int)Math.Ceiling(share * 5 - 1e-9), 1, 5);
+    }
+
+    /// <summary>What each of the six steps holds across these blocks, for the legend: hovering one lights its days and says this.</summary>
+    public static HeatmapStep[] Steps(IEnumerable<HeatmapBlock> blocks, long max, HeatmapScale scale = HeatmapScale.Even)
+    {
+        var days = new int[6];
+        foreach (var block in blocks)
+            foreach (var cell in block.Cells)
+                if (cell.Known) days[Level(cell.Total, max, scale)]++;
+        long Edge(int step)
+        {
+            var share = step / 5d;
+            return (long)Math.Round(max * (scale == HeatmapScale.Root ? share * share : share));
+        }
+        return [.. Enumerable.Range(0, 6).Select(n => new HeatmapStep(n, days[n], n == 0 ? 0 : Edge(n - 1), Edge(n)))];
+    }
 }

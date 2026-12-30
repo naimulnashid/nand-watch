@@ -20,7 +20,8 @@ public sealed record DriveDetail(
     IReadOnlyList<DayWrites> Reads,
     IReadOnlyList<TimePoint> Temperatures,
     IReadOnlyList<VolumeSeries> FreeSpace,
-    IReadOnlyList<DayWrites> AllWrites);
+    IReadOnlyList<DayWrites> AllWrites,
+    IReadOnlyList<DayWrites> AllReads);
 
 /// <summary>
 /// One drive over time: how far through its rating it is and when it gets
@@ -73,7 +74,8 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             HealthQueries.Temperatures(conn, drive.Id, since(_tempDays)),
             HealthQueries.FreeSpace(conn, drive.Id, since(_spaceDays)),
             // The heat map is the whole history, whatever the charts above show.
-            written.Count == 0 ? [] : WriteHistory.Daily(written, first, today, HealthQueries.HealthInterval(conn, drive.Id)).Days);
+            written.Count == 0 ? [] : WriteHistory.Daily(written, first, today, HealthQueries.HealthInterval(conn, drive.Id)).Days,
+            written.Count == 0 ? [] : WriteHistory.Daily(read, first, today, HealthQueries.HealthInterval(conn, drive.Id)).Days);
     }
 
     public void Placeholder()
@@ -128,7 +130,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
                 : "No health log has been read from this drive yet, so there is no history of its writes or wear.")));
         page.Children.Add(TemperaturePanel(d));
         page.Children.Add(FreeSpacePanel(d));
-        if (d.AllWrites.Count > 0) page.Children.Add(ActivityPanel(d.AllWrites));
+        if (d.AllWrites.Count > 0) page.Children.Add(ActivityPanel(d.AllWrites, d.AllReads));
         return page;
     }
 
@@ -140,12 +142,14 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /// all of them. A day the drive was off is a recorded zero; a day with no
     /// reading is "no data", never a quiet day.
     /// </summary>
-    private static Border ActivityPanel(IReadOnlyList<DayWrites> days)
+    private static Border ActivityPanel(IReadOnlyList<DayWrites> days, IReadOnlyList<DayWrites> reads)
     {
         var from = days[0].Date;
         var today = days[^1].Date;
         var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
-        var max = DailyBytes.Peak(days);
+        var key = new HeatmapKey(blocks, DailyBytes.Peak(days), v => Format.BytesText(v));
+        var byDate = days.ToDictionary(d => d.Date);
+        var read = reads.Where(d => d.State == DayState.Known).ToDictionary(d => d.Date);
         // A total of several days is no day's own: its cell has no colour, its tooltip and the summary say it.
         var totals = days.Where(d => d.SpansDays).ToDictionary(d => Heatmap.Iso(d.Date), DailyBytes.OverDays);
         var body = new StackPanel();
@@ -160,14 +164,23 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), iso => Format.DayLong(Heatmap.Parse(iso)),
-                noData: totals.GetValueOrDefault));
+            body.Children.Add(new HeatmapView(block, key, iso => Format.DayLong(Heatmap.Parse(iso)),
+                noData: totals.GetValueOrDefault, details: iso => Detail(Heatmap.Parse(iso))));
         }
         var active = blocks.Sum(b => b.ActiveDays);
-        body.Children.Add(HeatmapView.Legend(
+        body.Children.Add(HeatmapView.Legend(key,
             $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}" +
             string.Concat(totals.Values.Select(t => $", and {t} counted at once"))));
         return Ui.Panel("Activity", null, null, body);
+
+        TooltipDetail Detail(DateOnly date) => new(
+            read.TryGetValue(date, out var r) ? [new("Read", Format.BytesText(DailyBytes.Bytes(r) ?? 0))] : null,
+            byDate[date] switch
+            {
+                { State: DayState.Off } => "The drive was off all day",
+                { IncludesGap: true } => "Includes writes from the unrecorded stretch before it",
+                _ => null,
+            });
     }
 
     /* ---------------------------------------------------------------- Life */

@@ -28,7 +28,7 @@ public static class Placeholder
         var space = Enumerable.Range(0, 90).Select(i => new TimePoint(now.AddDays(i - 90), 100e9)).ToList();
         return new DriveDetail(summary,
             Enumerable.Range(0, 30).Select(i => new TimePoint(now.AddDays(i - 30), 40 + i * 0.1)).ToList(),
-            days, days, hours, [new VolumeSeries("C:", 500_000_000_000, space)], days);
+            days, days, hours, [new VolumeSeries("C:", 500_000_000_000, space)], days, days);
     }
 
     public static SyncData Sync(DateTimeOffset now) => new(

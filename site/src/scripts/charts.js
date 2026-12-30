@@ -362,6 +362,42 @@ function drawFree(d) {
   $('free-note').textContent = `${d.letter} ${bytes(last)} free of ${bytes(d.size)} (${num((last / d.size) * 100, 1)}%)`;
 }
 
+/** The legend's squares: hover one to light its days, click to keep it. */
+const heatSquares = (ramp) => `<span class="hm-squares">${ramp.map((c, i) => `<button type="button" data-step="${i}" aria-pressed="false" style="background:${c}"></button>`).join('')}</span>`;
+
+/**
+ * A heat map's key, as the app's (Onyx's HeatmapKey): the lit step's days stand
+ * out in every block, and the summary says how many there are and what they span.
+ */
+function wireHeat(el, max, fmt, root = false) {
+  const cells = [...el.querySelectorAll('.hm-cell')], squares = [...el.querySelectorAll('.hm-squares button')];
+  const line = el.querySelector('.hm-foot > span'), rest = line.innerHTML;
+  const edge = (n) => fmt(max * (root ? (n * n) / 25 : n / 5));
+  const say = (n) => {
+    const count = cells.filter((c) => c.dataset.step === String(n)).length, days = `${count} ${count === 1 ? 'day' : 'days'}`;
+    return n === 0 ? `${days} at ${fmt(0)}` : n === 1 ? `${days} up to ${edge(1)}` : n === 5 ? `${days} over ${edge(4)}` : `${days} between ${edge(n - 1)} and ${edge(n)}`;
+  };
+  let hovered = null, kept = null;
+  const paint = () => {
+    const lit = hovered ?? kept;
+    el.classList.toggle('hm-lit', lit !== null);
+    cells.forEach((c) => c.classList.toggle('on', lit !== null && c.dataset.step === String(lit)));
+    squares.forEach((s, i) => { s.classList.toggle('on', i === lit); s.setAttribute('aria-pressed', String(i === kept)); });
+    if (lit === null) line.innerHTML = rest;
+    else line.textContent = `${say(lit)} · ${kept === lit ? 'click again to clear' : 'click to keep'}`;
+  };
+  const hover = (n) => { if (hovered !== n) { hovered = n; paint(); } };
+  squares.forEach((s, i) => {
+    s.setAttribute('aria-label', `Show the ${say(i)}`);
+    s.addEventListener('pointerenter', () => hover(i));
+    s.addEventListener('focus', () => { if (s.matches(':focus-visible')) hover(i); });
+    s.addEventListener('blur', () => hover(null));
+    s.addEventListener('click', () => { kept = kept === i ? null : i; paint(); });
+  });
+  el.querySelector('.hm-squares').addEventListener('pointerleave', () => hover(null));
+  paint(); // a map drawn over a lit one starts unlit
+}
+
 /** "375 GB over 4 days" (View/DailyBytes.cs). */
 const overDays = (x, key = 'bytes') => `${bytes(x[key])} over ${x.covers} days`;
 
@@ -390,7 +426,7 @@ function drawHeat(d) {
         // Several days' total is no day's own: no colour, and its tooltip says it.
         else if (x.spans) cells += `<span class="hm-cell hm-none" data-tip="${esc(tipHead(dayLong(t), overDays(x)))}"></span>`;
         else if (x.state === 'unknown') cells += `<span class="hm-cell hm-none" data-tip="${esc(`<b>${dayLong(t)}</b>No data`)}"></span>`;
-        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes)))}"></span>`;
+        else cells += `<span class="hm-cell fade${t === TODAY ? ' today' : ''}" data-step="${step(x.bytes)}" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes)) + (x.state === 'known' ? `<div class="row">Read<span>${bytes(x.read)}</span></div>` : '<small>The drive was off all day</small>'))}"></span>`;
       }
     });
     const label = `${dayShort(from)} - ${dayShort(to)} ${new Date(to).getUTCFullYear()}`;
@@ -398,7 +434,8 @@ function drawHeat(d) {
   }
   const own = d.days.filter((x) => !x.spans), active = own.filter((x) => x.bytes > 0).length;
   $('v-heat').innerHTML = `${html}<div class="hm-foot"><span>${bytes(own.reduce((s, x) => s + x.bytes, 0))} written across ${active} active days since ${iso(first)}${d.days.filter((x) => x.spans).map((x) => `, and ${overDays(x)} counted at once`).join('')}</span>
-    <span class="hm-scale">Less ${[0, 1, 2, 3, 4, 5].map((i) => `<i style="background:var(--hm-${i})"></i>`).join('')} More</span></div>`;
+    <span class="hm-scale">Less ${heatSquares([0, 1, 2, 3, 4, 5].map((i) => `var(--hm-${i})`))} More</span></div>`;
+  wireHeat($('v-heat'), max, bytes);
 }
 
 /* ------------------------------------------------------------------ free space and notifications */
