@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using NandWatch.Core;
 using NandWatch.Core.Data;
 using NandWatch.Core.Query;
+using NandWatch.Core.View;
 using NandWatch.Windows.Collect;
 
 namespace NandWatch.App.State;
@@ -211,15 +212,28 @@ public sealed class AppState : IDisposable
 
     private static string Signature(SqliteConnection conn) => HealthQueries.Signature(conn);
 
-    /// <summary>A line per drive for the tray's tooltip: "Micron 2400 512 GB: Healthy".</summary>
+    /// <summary>
+    /// A line per drive for the tray's tooltip: "C: 30.6 GB written today, 111 GB
+    /// yesterday". By letter, since the shell cuts a tooltip at 127 characters. A
+    /// drive that is not healthy says so first; one with no write figures says only its state.
+    /// </summary>
     public async Task<IReadOnlyList<string>> TrayLinesAsync()
     {
         if (DatabasePath is not { } path || !File.Exists(path)) return ["No history yet"];
         return await Task.Run(() =>
         {
             using var conn = HealthDb.OpenRead(path);
-            return (IReadOnlyList<string>)Views.OverviewPage.Summaries(conn, DateTimeOffset.UtcNow)
-                .Select(d => $"{d.Drive.Title}: {Views.OverviewPage.StatusOf(d).Text}").ToList();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            return (IReadOnlyList<string>)Views.OverviewPage.Summaries(conn, DateTimeOffset.UtcNow).Select(d =>
+            {
+                var written = HealthQueries.Written(conn, d.Drive.Id);
+                var interval = HealthQueries.HealthInterval(conn, d.Drive.Id);
+                var newest = written.Count == 0 ? null
+                    : DailyBytes.Newest(WriteHistory.Daily(written, written[0].LocalDate, today, interval).Days, today, interval == WriteHistory.DailyInterval);
+                var (status, kind) = Views.OverviewPage.StatusOf(d);
+                var name = d.Volumes.Count > 0 ? string.Join(" ", d.Volumes.Select(v => v.Letter)) : d.Drive.Title + ":";
+                return $"{name} {string.Join(" · ", new[] { newest is null || kind != Theme.Ui.BadgeKind.Ok ? status : null, newest }.Where(x => x is not null))}";
+            }).ToList();
         });
     }
 

@@ -18,17 +18,36 @@ public static class DailyBytes
         [.. days.Select(d => new DayPoint(Heatmap.Iso(d.Date), Bytes(d), d.DaysCovered))];
 
     /// <summary>
-    /// The heat map's scale: the most written in one day. A day that carries
-    /// whole unrecorded days takes the top step but sets no scale, or it would
-    /// put every ordinary day on the first step for good.
+    /// The heat map's scale: the most written in one day. A total of several
+    /// days sets no scale, or it would put every ordinary day on the first step.
     /// </summary>
     public static long Peak(IReadOnlyList<DayWrites> days)
     {
-        var single = days.Where(d => !d.SpansDays).Select(d => d.Units ?? 0).DefaultIfEmpty(0).Max();
-        return (single > 0 ? single : days.Max(d => d.Units ?? 0)) * HealthLog.BytesPerDataUnit;
+        return days.Where(d => !d.SpansDays).Select(d => d.Units ?? 0).DefaultIfEmpty(0).Max() * HealthLog.BytesPerDataUnit;
     }
 
-    /// <summary>The recorded days for <see cref="Heatmap.Expanded"/>; unknown days are left out.</summary>
+    /// <summary>The days with a figure of their own for <see cref="Heatmap.Expanded"/>: unknown days and totals of several days are left out.</summary>
     public static List<(string Date, long Total)> Recorded(IEnumerable<DayWrites> days) =>
-        [.. days.Where(d => d.State != DayState.Unknown).Select(d => (Heatmap.Iso(d.Date), (d.Units ?? 0) * HealthLog.BytesPerDataUnit))];
+        [.. days.Where(d => d.State != DayState.Unknown && !d.SpansDays).Select(d => (Heatmap.Iso(d.Date), (d.Units ?? 0) * HealthLog.BytesPerDataUnit))];
+
+    /// <summary>"3.39 TB over 51 days": a total of several days, said to be one.</summary>
+    public static string OverDays(DayWrites day) => $"{Format.BytesText(Bytes(day) ?? 0)} over {day.DaysCovered} days";
+
+    /// <summary>
+    /// A drive's newest daily writes in one line, for the tray's tooltip: today's
+    /// beside yesterday's, or, for a drive read once a day, the day up to its
+    /// last read. Null before any reading of its writes.
+    /// </summary>
+    public static string? Newest(IReadOnlyList<DayWrites> days, DateOnly today, bool readDaily)
+    {
+        if (days.LastOrDefault(d => d.State == DayState.Known) is not { } last) return null;
+        if (last.SpansDays) return $"{Format.BytesText(Bytes(last) ?? 0)} written over {last.DaysCovered} days";
+        var written = $"{Format.BytesText(Bytes(last) ?? 0)} written";
+        if (readDaily) return $"{written} in the day to {Format.DayShort(last.Date)}";
+        if (last.Date != today) return $"{written} on {Format.DayShort(last.Date)}";
+        var before = days.FirstOrDefault(d => d.Date == today.AddDays(-1));
+        return before is { SpansDays: false } && Bytes(before) is { } bytes
+            ? $"{written} today, {Format.BytesText(bytes)} yesterday"
+            : $"{written} today";
+    }
 }

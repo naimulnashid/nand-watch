@@ -50,7 +50,7 @@ const alerts = [
         <div class="viz-bar">
           <p>A day the drive was off is a true zero. A day with no reading sits there too, and its tooltip says "Not recorded".</p>
           <label class="range"><span class="visually-hidden">Written per day range</span>
-            <select id="r-writes"><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All</option></select><Icon name="chevronDown" class="chevron" />
+            <select id="r-writes"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All</option></select><Icon name="chevronDown" class="chevron" />
           </label>
         </div>
         <div class="chart" id="v-writes"></div>
@@ -106,7 +106,7 @@ const alerts = [
 
         <article class="viz">
           <header><h3>Tray icon</h3><span class="where">Optional</span></header>
-          <p>Hovering it names each drive and its state. A right-click opens the menu.</p>
+          <p>Hovering it shows what each drive wrote today and yesterday. A right-click opens the menu.</p>
           <div class="stage tray">
             <div class="tray-tip" id="v-tray-tip"></div>
             <div class="menu" id="v-menu" role="group" aria-label="The tray menu"></div>

@@ -32,7 +32,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /// <summary>The projection's axis stops this far ahead; a slower pace is said in words.</summary>
     private static readonly TimeSpan Horizon = TimeSpan.FromDays(15 * 365.25);
 
-    private int _writeDays = 30, _tempDays = 30, _spaceDays = 30;   // 0 is all of the history
+    private int _writeDays, _tempDays = 30, _spaceDays;   // 0 is all of the history
     private DriveDetail? _d;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private DateTimeOffset? _first;
@@ -145,9 +145,8 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var today = days[^1].Date;
         var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
         var max = DailyBytes.Peak(days);
-        // The chart says it in a label; a cell has only its tooltip.
-        var totals = days.Where(d => d.SpansDays).ToDictionary(d => Heatmap.Iso(d.Date), d => d.DaysCovered);
-        string DayTitle(string iso) => Format.DayLong(Heatmap.Parse(iso)) + (totals.TryGetValue(iso, out var n) ? $", over {n} days" : "");
+        // A total of several days is no day's own: its cell has no colour, its tooltip and the summary say it.
+        var totals = days.Where(d => d.SpansDays).ToDictionary(d => Heatmap.Iso(d.Date), DailyBytes.OverDays);
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -160,11 +159,13 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), DayTitle));
+            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), iso => Format.DayLong(Heatmap.Parse(iso)),
+                noData: totals.GetValueOrDefault));
         }
         var active = blocks.Sum(b => b.ActiveDays);
         body.Children.Add(HeatmapView.Legend(
-            $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}"));
+            $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}" +
+            string.Concat(totals.Values.Select(t => $", and {t} read at once"))));
         return Ui.Panel("Activity", null, null, body);
     }
 

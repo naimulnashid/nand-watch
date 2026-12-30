@@ -79,8 +79,20 @@ public class DailyBytesTests
         Assert.Equal([1, 1, 1, 1, 1, 4], DailyBytes.Points([.. Days, pause]).Select(p => p.Days));
         Assert.Equal(5 * 512_000d, Charts.DailyMax(DailyBytes.Points([.. Days, pause])));
         Assert.Equal(5 * 512_000L, DailyBytes.Peak([.. Days, pause]));
-        Assert.Equal(5, Heatmap.Level(900 * 512_000L, DailyBytes.Peak([.. Days, pause])));
-        Assert.Equal(900 * 512_000L, DailyBytes.Peak([pause]));   // nothing else to measure against
+        Assert.Equal(DailyBytes.Recorded(Days), DailyBytes.Recorded([.. Days, pause]));   // no coloured cell
+        Assert.Equal("461 MB over 4 days", DailyBytes.OverDays(pause));
+    }
+
+    [Fact]
+    public void The_trays_line_is_the_newest_day_and_says_which_day_it_is()
+    {
+        var today = Sat.AddDays(5);
+        Assert.Equal("3 MB written today, 0 B yesterday", DailyBytes.Newest(Days, today, false));
+        Assert.Equal("3 MB written on 29 Oct", DailyBytes.Newest(Days, today.AddDays(1), false));
+        Assert.Equal("3 MB written in the day to 29 Oct", DailyBytes.Newest(Days, today, true));
+        Assert.Equal("1 MB written today", DailyBytes.Newest([new(today.AddDays(-1), null, DayState.Unknown, false), new(today, 2, DayState.Known, true)], today, false));
+        Assert.Equal("461 MB written over 4 days", DailyBytes.Newest([.. Days, new(today.AddDays(1), 900, DayState.Known, true, DaysCovered: 4)], today.AddDays(1), true));
+        Assert.Null(DailyBytes.Newest([], today, false));
     }
 
     [Fact]

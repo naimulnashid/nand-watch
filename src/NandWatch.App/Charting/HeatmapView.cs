@@ -33,13 +33,16 @@ public sealed class HeatmapView : Canvas
     private readonly Func<string, string> _formatDay;
     private readonly string[] _dayLabels;
     private readonly Action<string>? _openDay;
+    private readonly Func<string, string?>? _noData;
     private double _lastWidth = -1;
 
     /// <param name="formatDay">The worded date of the tooltip: "Thursday, 12 November 2026".</param>
     /// <param name="openDay">Where a click on a recorded day goes (a day page), given its ISO date. Optional.</param>
+    /// <param name="noData">What the tooltip says of a day with no figure of its own, given its ISO date ("3.39 TB over 51 days"); null for "no data". Optional.</param>
     public HeatmapView(
         HeatmapBlock block, long max, Func<long, string> format, Func<string, string> formatDay,
-        DayOfWeek weekStart = Heatmap.DefaultWeekStart, Action<string>? openDay = null)
+        DayOfWeek weekStart = Heatmap.DefaultWeekStart, Action<string>? openDay = null,
+        Func<string, string?>? noData = null)
     {
         _block = block;
         _max = max;
@@ -47,6 +50,7 @@ public sealed class HeatmapView : Canvas
         _formatDay = formatDay;
         _dayLabels = Heatmap.DayLabels(weekStart);
         _openDay = openDay;
+        _noData = noData;
         SizeChanged += (_, e) =>
         {
             if (Math.Abs(e.NewSize.Width - _lastWidth) < 0.5) return;
@@ -123,7 +127,7 @@ public sealed class HeatmapView : Canvas
                 SetZIndex(rect, 0);
             };
             if (_openDay is not null && c.Known) rect.Tapped += (_, _) => _openDay(c.Date);
-            ToolTipService.SetToolTip(rect, $"{_formatDay(c.Date)}: {(c.Known ? _format(c.Total) : "no data")}");
+            ToolTipService.SetToolTip(rect, $"{_formatDay(c.Date)}: {(c.Known ? _format(c.Total) : _noData?.Invoke(c.Date) ?? "no data")}");
         }
     }
 

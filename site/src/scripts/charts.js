@@ -320,7 +320,7 @@ function drawWrites(d) {
   const n = range('r-writes'), days = n ? d.days.slice(-n) : d.days;
   timeLine('v-writes', {
     runs: [days.map((x) => ({ at: x.day, v: x.spans ? 0 : x.bytes, x }))], from: days[0].day, to: days.at(-1).day, max: Math.max(...days.map((x) => (x.spans ? 0 : x.bytes))), tick: byteTick,
-    totals: days.filter((x) => x.spans).map((x) => ({ at: x.day, label: `${bytes(x.bytes)} over ${x.covers} days` })),
+    totals: days.filter((x) => x.spans).map((x) => ({ at: x.day, label: overDays(x) })),
     tip: ({ x }) => {
       if (x.state === 'unknown') return `<b>${dayLong(x.day)}</b>Not recorded`;
       const note = x.state === 'off' ? 'The drive was off all day' : x.spans ? 'Includes writes from the unrecorded stretch before it' : '';
@@ -360,6 +360,9 @@ function drawFree(d) {
   $('free-note').textContent = `${d.letter} ${bytes(last)} free of ${bytes(d.size)} (${num((last / d.size) * 100, 1)}%)`;
 }
 
+/** "375 GB over 4 days" (View/DailyBytes.cs). */
+const overDays = (x) => `${bytes(x.bytes)} over ${x.covers} days`;
+
 function drawHeat(d) {
   // Fifths of the busiest day that is one day; a zero has a step of its own (View/Heatmap.cs).
   const max = Math.max(...d.days.filter((x) => !x.spans).map((x) => x.bytes));
@@ -382,15 +385,17 @@ function drawHeat(d) {
       for (let w = 0; w < 26; w++) {
         const t = start + (w * 7 + row) * DAY, x = byDay.get(t);
         if (!x) cells += '<span></span>';
+        // Several days' total is no day's own: no colour, and its tooltip says it.
+        else if (x.spans) cells += `<span class="hm-cell hm-none" data-tip="${esc(tipHead(dayLong(t), overDays(x)))}"></span>`;
         else if (x.state === 'unknown') cells += `<span class="hm-cell hm-none" data-tip="${esc(`<b>${dayLong(t)}</b>No data`)}"></span>`;
-        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t) + (x.spans ? `, over ${x.covers} days` : ''), bytes(x.bytes)))}"></span>`;
+        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes)))}"></span>`;
       }
     });
     const label = `${dayShort(from)} - ${dayShort(to)} ${new Date(to).getUTCFullYear()}`;
-    html += `<div class="hm-head"><b>${label}</b><span>${bytes(inside.reduce((s, x) => s + x.bytes, 0))}</span></div><div class="hm" role="img" aria-label="Bytes written a day, ${label}">${cells}</div>`;
+    html += `<div class="hm-head"><b>${label}</b><span>${bytes(inside.reduce((s, x) => s + (x.spans ? 0 : x.bytes), 0))}</span></div><div class="hm" role="img" aria-label="Bytes written a day, ${label}">${cells}</div>`;
   }
-  const active = d.days.filter((x) => x.bytes > 0).length;
-  $('v-heat').innerHTML = `${html}<div class="hm-foot"><span>${bytes(d.days.reduce((s, x) => s + x.bytes, 0))} written across ${active} active days since ${iso(first)}</span>
+  const own = d.days.filter((x) => !x.spans), active = own.filter((x) => x.bytes > 0).length;
+  $('v-heat').innerHTML = `${html}<div class="hm-foot"><span>${bytes(own.reduce((s, x) => s + x.bytes, 0))} written across ${active} active days since ${iso(first)}${d.days.filter((x) => x.spans).map((x) => `, and ${overDays(x)} read at once`).join('')}</span>
     <span class="hm-scale">Less ${[0, 1, 2, 3, 4, 5].map((i) => `<i style="background:var(--hm-${i})"></i>`).join('')} More</span></div>`;
 }
 
@@ -421,7 +426,7 @@ function drawToast(key) {
 
 const toggles = [true, true];
 function drawTray() {
-  $('v-tray-tip').innerHTML = `NAND Watch\n${DRIVES.map((d) => `${d.name}: Healthy`).join('\n')}`;
+  $('v-tray-tip').innerHTML = `NAND Watch\n${DRIVES.map((d) => `${d.letter} ${bytes(d.days.at(-1).bytes)} written today, ${bytes(d.days.at(-2).bytes)} yesterday`).join('\n')}`;
   const row = (text, i) => (i === undefined ? `<div class="mi"><span class="ck"></span>${text}</div>`
     : `<button type="button" class="mi" role="checkbox" aria-checked="${toggles[i]}" data-toggle="${i}"><span class="ck">${toggles[i] ? icon('check') : ''}</span>${text}</button>`);
   $('v-menu').innerHTML = `${row('Open NAND Watch')}${row('Sync now')}<hr>${row('Start at login', 0)}${row('Notify when a drive needs attention', 1)}<hr>${row('Exit')}`;
