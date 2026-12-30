@@ -51,31 +51,29 @@ const alerts = [
         <p class="note" id="writes-note"></p>
       </article>
 
-      <div class="pair">
-        <article class="viz">
-          <header><h3>Temperature</h3><span class="where">Drive</span></header>
-          <div class="viz-bar">
-            <p>Every hour, broken where the PC was off.</p>
-            <label class="range"><span class="visually-hidden">Temperature range</span>
-              <select id="r-temp"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><Icon name="chevronDown" class="chevron" />
-            </label>
-          </div>
-          <div class="chart" id="v-temp"></div>
-          <p class="note" id="temp-note"></p>
-        </article>
+      <article class="viz">
+        <header><h3>Temperature</h3><span class="where">Drive</span></header>
+        <div class="viz-bar">
+          <p>Every hour, broken where the PC was off.</p>
+          <label class="range"><span class="visually-hidden">Temperature range</span>
+            <select id="r-temp"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </div>
+        <div class="chart" id="v-temp"></div>
+        <p class="note" id="temp-note"></p>
+      </article>
 
-        <article class="viz">
-          <header><h3>Free space</h3><span class="where">Drive</span></header>
-          <div class="viz-bar">
-            <p>The axis fits what is free, not the volume's size.</p>
-            <label class="range"><span class="visually-hidden">Free space range</span>
-              <select id="r-free"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All</option></select><Icon name="chevronDown" class="chevron" />
-            </label>
-          </div>
-          <div class="chart" id="v-free"></div>
-          <p class="note" id="free-note"></p>
-        </article>
-      </div>
+      <article class="viz">
+        <header><h3>Free space</h3><span class="where">Drive</span></header>
+        <div class="viz-bar">
+          <p>The axis fits what is free, not the volume's size.</p>
+          <label class="range"><span class="visually-hidden">Free space range</span>
+            <select id="r-free"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All</option></select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </div>
+        <div class="chart" id="v-free"></div>
+        <p class="note" id="free-note"></p>
+      </article>
 
       <article class="viz">
         <header><h3>Activity</h3><span class="where">Drive</span></header>
@@ -83,18 +81,10 @@ const alerts = [
         <div id="v-heat"></div>
       </article>
 
-      <div class="pair">
-        <article class="viz">
-          <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
-          <div class="rings" id="v-rings"></div>
-        </article>
-
-        <article class="viz">
-          <header><h3>Unsafe shutdowns</h3><span class="where">Events</span></header>
-          <p>Windows' own record beside the drive's counter. Only the drive notices power cut while the PC sleeps.</p>
-          <div id="v-shutdowns"></div>
-        </article>
-      </div>
+      <article class="viz">
+        <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
+        <div class="rings" id="v-rings"></div>
+      </article>
 
       <div class="pair">
         <article class="viz">
@@ -120,6 +110,12 @@ const alerts = [
         <header><h3>Storage errors and warnings</h3><span class="where">Events</span></header>
         <p>From Windows' System log, by the disk each names. Click a header to sort, again to reverse.</p>
         <div id="v-storage"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Unsafe shutdowns</h3><span class="where">Events</span></header>
+        <p>Windows' own record beside the drive's counter. Only the drive notices power cut while the PC sleeps.</p>
+        <div id="v-shutdowns"></div>
       </article>
 
       <article class="viz">
