@@ -20,11 +20,14 @@ public enum DayState
 /// includes writes from a stretch the drive RAN without being read (or one
 /// that cannot be told apart from it): they happened earlier, but are filed
 /// here. A night the drive spent off sets no mark: it wrote nothing.
-/// <see cref="SpansDays"/> marks one whose stretch held whole days with no
-/// reading: its total is several days', so it is never a busiest day, nor the
-/// peak others are measured against.
+/// <see cref="DaysCovered"/> is more than one when that stretch held whole days
+/// with no reading: its total is several days', so it is never a busiest day,
+/// nor the peak others are measured against.
 /// </summary>
-public sealed record DayWrites(DateOnly Date, long? Units, DayState State, bool IncludesGap, bool SpansDays = false);
+public sealed record DayWrites(DateOnly Date, long? Units, DayState State, bool IncludesGap, int DaysCovered = 1)
+{
+    public bool SpansDays => DaysCovered > 1;
+}
 
 /// <summary>A counter that went backwards on the same drive: a new baseline, never negative use.</summary>
 public sealed record CounterReset(DateTimeOffset At, long From, long To);
@@ -69,7 +72,7 @@ public static class WriteHistory
         var sorted = points.OrderBy(p => p.At).ToList();
         var sums = new Dictionary<DateOnly, long>();
         var gapEnds = new HashSet<DateOnly>();
-        var spans = new HashSet<DateOnly>();
+        var covered = new Dictionary<DateOnly, int>();
         var off = new HashSet<DateOnly>();
         var resets = new List<CounterReset>();
         foreach (var p in sorted) sums.TryAdd(p.LocalDate, 0);
@@ -92,14 +95,14 @@ public static class WriteHistory
             else
             {
                 gapEnds.Add(cur.LocalDate);
-                if (prev.LocalDate.AddDays(1) < cur.LocalDate) spans.Add(cur.LocalDate);
+                if (prev.LocalDate.AddDays(1) < cur.LocalDate) covered[cur.LocalDate] = cur.LocalDate.DayNumber - prev.LocalDate.DayNumber;
             }
         }
 
         var days = new List<DayWrites>();
         for (var d = from; d <= to; d = d.AddDays(1))
         {
-            if (sums.TryGetValue(d, out var units)) days.Add(new DayWrites(d, units, DayState.Known, gapEnds.Contains(d), spans.Contains(d)));
+            if (sums.TryGetValue(d, out var units)) days.Add(new DayWrites(d, units, DayState.Known, gapEnds.Contains(d), covered.GetValueOrDefault(d, 1)));
             else if (off.Contains(d)) days.Add(new DayWrites(d, 0, DayState.Off, false));
             else days.Add(new DayWrites(d, null, DayState.Unknown, false));
         }

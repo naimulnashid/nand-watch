@@ -145,6 +145,9 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var today = days[^1].Date;
         var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
         var max = DailyBytes.Peak(days);
+        // The chart says it in a label; a cell has only its tooltip.
+        var totals = days.Where(d => d.SpansDays).ToDictionary(d => Heatmap.Iso(d.Date), d => d.DaysCovered);
+        string DayTitle(string iso) => Format.DayLong(Heatmap.Parse(iso)) + (totals.TryGetValue(iso, out var n) ? $", over {n} days" : "");
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -157,7 +160,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), iso => Format.DayLong(Heatmap.Parse(iso))));
+            body.Children.Add(new HeatmapView(block, max, v => Format.BytesText(v), DayTitle));
         }
         var active = blocks.Sum(b => b.ActiveDays);
         body.Children.Add(HeatmapView.Legend(
@@ -243,20 +246,19 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         if (measured.Count > 0)
         {
             // A day holding several days' writes would be the busiest and lift
-            // the average: it is left out and named, unless there is no other.
-            var single = measured.Where(x => !x.SpansDays).ToList();
-            var left = single.Count == 0 ? [] : measured.Where(x => x.SpansDays).ToList();
-            if (single.Count > 0) measured = single;
+            // the average: it is left out and named.
+            var left = measured.Where(x => x.SpansDays).ToList();
+            measured = [.. measured.Where(x => !x.SpansDays)];
             var bytes = measured.Sum(x => (double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit);
-            var busiest = measured.MaxBy(x => x.Units ?? 0)!;
+            var busiest = measured.MaxBy(x => x.Units ?? 0);
             var unknown = d.Writes.Count(x => x.State == DayState.Unknown);
-            body.Children.Add(Parts.Note(
-                $"{Format.BytesText(bytes)} over {measured.Count} {(measured.Count == 1 ? "day" : "days")} with a reading, {Format.BytesText(bytes / measured.Count)} a day on average. " +
-                $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText((double)(busiest.Units ?? 0) * HealthLog.BytesPerDataUnit)}." +
+            body.Children.Add(Parts.Note((
+                (busiest is null ? "" : $"{Format.BytesText(bytes)} over {measured.Count} {(measured.Count == 1 ? "day" : "days")} with a reading, {Format.BytesText(bytes / measured.Count)} a day on average. " +
+                $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText((double)(busiest.Units ?? 0) * HealthLog.BytesPerDataUnit)}.") +
                 (unknown > 0 ? $" {unknown} {(unknown == 1 ? "day has" : "days have")} no reading." : "") +
-                string.Concat(left.Select(x => $" Left out: {Format.DayLong(x.Date)}, whose {Format.BytesText((double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit)} includes the days before it with no reading.")) +
+                string.Concat(left.Select(x => $" {(busiest is null ? "" : "Left out: ")}{Format.DayLong(x.Date)}, {Format.BytesText((double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit)} written over {x.DaysCovered} days and read at once.")) +
                 // A caveat the chart cannot show: this drive's days are its reads, not its calendar days.
-                (rst ? " Read once a day through Intel RST: each day holds the writes since the read before." : "")));
+                (rst ? " Read once a day through Intel RST: each day holds the writes since the read before." : "")).TrimStart()));
         }
         return Ui.Panel("Written per day", null,
             Range("Written per day range", [30, 90, 0], _writeDays, v => _writeDays = v), body);

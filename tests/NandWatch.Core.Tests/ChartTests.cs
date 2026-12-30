@@ -75,7 +75,9 @@ public class DailyBytesTests
     [Fact]
     public void Several_days_writes_on_one_day_set_no_scale()
     {
-        DayWrites pause = new(Sat.AddDays(6), 900, DayState.Known, true, SpansDays: true);
+        DayWrites pause = new(Sat.AddDays(6), 900, DayState.Known, true, DaysCovered: 4);
+        Assert.Equal([1, 1, 1, 1, 1, 4], DailyBytes.Points([.. Days, pause]).Select(p => p.Days));
+        Assert.Equal(5 * 512_000d, Charts.DailyMax(DailyBytes.Points([.. Days, pause])));
         Assert.Equal(5 * 512_000L, DailyBytes.Peak([.. Days, pause]));
         Assert.Equal(5, Heatmap.Level(900 * 512_000L, DailyBytes.Peak([.. Days, pause])));
         Assert.Equal(900 * 512_000L, DailyBytes.Peak([pause]));   // nothing else to measure against

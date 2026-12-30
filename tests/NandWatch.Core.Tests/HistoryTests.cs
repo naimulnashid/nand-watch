@@ -40,6 +40,7 @@ public class WriteHistoryTests
         Assert.Equal(300L, s.Days[3].Units);
         Assert.True(s.Days[3].IncludesGap);    // days 2 and 3's writes, filed on day 4
         Assert.True(s.Days[3].SpansDays);
+        Assert.Equal(3, s.Days[3].DaysCovered);
     }
 
     [Fact]

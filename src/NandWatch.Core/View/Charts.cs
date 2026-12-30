@@ -2,8 +2,17 @@ using System.Globalization;
 
 namespace NandWatch.Core.View;
 
-/// <summary>One day of a daily series. <c>Value</c> is null for a day nothing was recorded.</summary>
-public sealed record DayPoint(string Date, double? Value);
+/// <summary>
+/// One day of a daily series. <c>Value</c> is null for a day nothing was recorded.
+/// <c>Days</c> is how many days the value covers: more than one only where a
+/// counter was read again after days without a reading, so the total of all of
+/// them arrived on this one.
+/// </summary>
+public sealed record DayPoint(string Date, double? Value, int Days = 1)
+{
+    /// <summary>What this day alone recorded: null for a total of several days, which is no day's own.</summary>
+    public double? Own => Days > 1 ? null : Value;
+}
 
 /// <summary>One named thing and what it did on the days it did anything.</summary>
 public sealed record StackThing(string Id, string Name, IReadOnlyList<(string Date, double Value)> Points, string? Color = null);
@@ -77,14 +86,14 @@ public static class Charts
     {
         DayPoint? best = null;
         foreach (var p in points)
-            if (p.Value is > 0 && (best is null || p.Value > best.Value)) best = p;
+            if (p.Own is > 0 && (best is null || p.Own > best.Own)) best = p;
         return best;
     }
 
     /// <summary>The mean of the RECORDED points: an unrecorded day is no evidence of a quiet one.</summary>
     public static double? MeanOfRecorded(IEnumerable<DayPoint> points)
     {
-        var recorded = points.Where(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
+        var recorded = points.Where(p => p.Own is not null).Select(p => p.Own!.Value).ToList();
         return recorded.Count == 0 ? null : recorded.Average();
     }
 
@@ -96,10 +105,22 @@ public static class Charts
     /// </summary>
     public static double? AboveTrendThreshold(IEnumerable<DayPoint> points, double factor)
     {
-        var recorded = points.Where(p => p.Value is not null).ToList();
+        var recorded = points.Where(p => p.Own is not null).ToList();
         if (recorded.Count < 3) return null;
         var mean = MeanOfRecorded(recorded)!.Value;
         return mean > 0 ? mean * factor : null;
+    }
+
+    /// <summary>
+    /// What a daily chart's axis must reach: the most any one day recorded. A
+    /// total of several days sets no scale, or it would flatten every real day;
+    /// with nothing else to draw, the axis takes its average day.
+    /// </summary>
+    public static double DailyMax(IReadOnlyList<DayPoint> points)
+    {
+        if (points.Count == 0) return 0;
+        var own = points.Max(p => p.Own) ?? 0;
+        return own > 0 ? own : points.Max(p => p.Value / Math.Max(1, p.Days)) ?? 0;
     }
 
     public static bool IsAboveTrend(double? value, double? threshold) =>
@@ -201,7 +222,7 @@ public static class Charts
         var recorded = 0;
         foreach (var p in points)
         {
-            if (p.Value is not { } value) continue;
+            if (p.Own is not { } value) continue;
             var day = (int)ParseDay(p.Date).DayOfWeek;
             totals[day] += value;
             counts[day]++;
@@ -287,7 +308,7 @@ public static class Charts
         {
             var month = p.Date[..7];
             if (string.CompareOrdinal(month, last) > 0) last = month;
-            if (p.Value is not { } v) continue;
+            if (p.Own is not { } v) continue;
             var m = totals.GetValueOrDefault(month);
             totals[month] = (m.Total + v, m.Days + 1);
         }

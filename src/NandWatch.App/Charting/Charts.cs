@@ -34,11 +34,14 @@ namespace NandWatch.App.Charting;
 /// A daily value over time. One continuous line with a soft fill: a day with
 /// no recording is drawn at zero, so the line stays one line, and says "Not
 /// recorded" in its tooltip. A day well above trend gets a dot in the line's
-/// own colour and "above trend" beside its figure; never a second hue.
+/// own colour and "above trend" beside its figure; never a second hue. A total
+/// of several days (<see cref="DayPoint.Days"/>) is no day's own: the line
+/// stays at zero there, a hollow dot marks it, and its label says how much over
+/// how many days.
 /// </summary>
 public sealed class TrendChart : ChartSurface
 {
-    private const double Top = 8, Right = 28, Bottom = 4, Left = 4;
+    private const double Top = 8, Right = 28, Bottom = 4, Left = 4, TotalsRow = 24;
 
     private readonly IReadOnlyList<DayPoint> _days;
     private readonly Func<double, string> _format, _formatTick;
@@ -75,13 +78,14 @@ public sealed class TrendChart : ChartSurface
         var plotBottom = H - Bottom - ChartKit.XAxisHeight;
         var plotW = Math.Max(1, plotRight - plotLeft);
 
-        var max = _days.Count == 0 ? 0 : _days.Max(d => d.Value ?? 0);
-        var top = ChartKit.YGrid(Plot, max, _formatTick, plotLeft, plotRight, Top, plotBottom);
-        double Y(double v) => plotBottom - (top > 0 ? v / top : 0) * (plotBottom - Top);
+        // The totals' labels stand in a row above the plot, where no peak can cross them.
+        var plotTop = _days.Any(IsTotal) ? Top + TotalsRow : Top;
+        var top = ChartKit.YGrid(Plot, Charts.DailyMax(_days), _formatTick, plotLeft, plotRight, plotTop, plotBottom);
+        double Y(double v) => plotBottom - (top > 0 ? v / top : 0) * (plotBottom - plotTop);
 
         var n = _days.Count;
         var xs = Enumerable.Range(0, n).Select(i => n == 1 ? plotLeft + plotW / 2 : plotLeft + i * plotW / (n - 1)).ToList();
-        for (var i = 0; i < n; i++) _points.Add(new Point(xs[i], Y(_days[i].Value ?? 0)));
+        for (var i = 0; i < n; i++) _points.Add(new Point(xs[i], Y(_days[i].Own ?? 0)));
         ChartKit.CategoryLabels(Plot, [.. _days.Select(d => _formatAxisDay(d.Date))], xs, plotBottom + ChartKit.XAxisHeight / 2 + 2, 0, W);
         if (n == 0) return;
 
@@ -118,16 +122,47 @@ public sealed class TrendChart : ChartSurface
         }
         // The line says where, the dot says "this one".
         for (var i = 0; i < n; i++)
-            if (Charts.IsAboveTrend(_days[i].Value, _threshold)) layer.Children.Add(Dot(_points[i], 4.5, OnyxTheme.AccentBrush));
+            if (Charts.IsAboveTrend(_days[i].Own, _threshold)) layer.Children.Add(Dot(_points[i], 4.5, OnyxTheme.AccentBrush));
         Plot.Children.Add(layer);
         if (animate) ChartKit.RevealLeft(layer, W);
+        MarkTotals(plotLeft, plotRight, plotBottom);
 
-        _cursor = new Line { Stroke = OnyxTheme.AccentBrush, StrokeThickness = 1, StrokeDashArray = [4, 4], Visibility = Visibility.Collapsed, Y1 = Top, Y2 = plotBottom };
+        _cursor = new Line { Stroke = OnyxTheme.AccentBrush, StrokeThickness = 1, StrokeDashArray = [4, 4], Visibility = Visibility.Collapsed, Y1 = plotTop, Y2 = plotBottom };
         _activeDot = Dot(new Point(0, 0), 5, OnyxTheme.AccentBrush);
         _activeDot.Visibility = Visibility.Collapsed;
         Plot.Children.Add(_cursor);
         Plot.Children.Add(_activeDot);
     }
+
+    /// <summary>The totals of several days: a hollow dot on the line, and a label above it. Labels that would touch are dropped, the last one kept.</summary>
+    private void MarkTotals(double plotLeft, double plotRight, double plotBottom)
+    {
+        const double labelY = Top + 4;
+        var marked = Enumerable.Range(0, _days.Count).Where(i => IsTotal(_days[i])).ToList();
+        if (marked.Count == 0) return;
+        var labels = marked.Select(i => $"{_format(_days[i].Value!.Value)} {OverDays(_days[i])}").ToList();
+        var centres = marked.Select(i => _points[i].X).ToList();
+        var widths = labels.Select(l => ChartKit.MeasureText(l)).ToList();
+        var keep = ChartScale.ThinLabels(centres, widths, 12, plotLeft, plotRight);
+        for (var k = 0; k < marked.Count; k++)
+        {
+            var p = _points[marked[k]];
+            if (keep.Contains(k))
+            {
+                var stem = ChartKit.VLine(p.X, labelY + 10, plotBottom, OnyxTheme.BorderStrongBrush);
+                stem.StrokeDashArray = [2, 3];
+                Plot.Children.Add(stem);
+                ChartKit.Label(Plot, labels[k], ChartScale.ClampCentre(p.X, widths[k], plotLeft, plotRight), labelY, 0);
+            }
+            var ring = Dot(p, 4.5, OnyxTheme.SurfaceBrush);
+            ring.Stroke = OnyxTheme.AccentBrush;
+            Plot.Children.Add(ring);
+        }
+    }
+
+    private static bool IsTotal(DayPoint day) => day is { Days: > 1, Value: not null };
+
+    private static string OverDays(DayPoint day) => $"over {day.Days} days";
 
     private static Ellipse Dot(Point at, double r, Brush fill)
     {
@@ -156,7 +191,8 @@ public sealed class TrendChart : ChartSurface
         Canvas.SetTop(_activeDot, p.Y - 5);
         _activeDot.Visibility = Visibility.Visible;
         var detail = _details?.Invoke(day);
-        Tooltip.Show(at, _formatDay(day.Date), _format(value), Charts.IsAboveTrend(value, _threshold) ? "above trend" : null,
+        Tooltip.Show(at, _formatDay(day.Date), _format(value),
+            day.Days > 1 ? OverDays(day) : Charts.IsAboveTrend(value, _threshold) ? "above trend" : null,
             detail?.Rows, detail?.Note);
     }
 

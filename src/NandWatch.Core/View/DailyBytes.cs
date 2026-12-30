@@ -13,9 +13,9 @@ public static class DailyBytes
     public static double? Bytes(DayWrites day) =>
         day.State == DayState.Unknown ? null : (day.Units ?? 0) * (double)HealthLog.BytesPerDataUnit;
 
-    /// <summary>One point a day for <c>TrendChart</c>, unknown days null.</summary>
+    /// <summary>One point a day for <c>TrendChart</c>: unknown days null, and a total of several days said to be one.</summary>
     public static List<DayPoint> Points(IEnumerable<DayWrites> days) =>
-        [.. days.Select(d => new DayPoint(Heatmap.Iso(d.Date), Bytes(d)))];
+        [.. days.Select(d => new DayPoint(Heatmap.Iso(d.Date), Bytes(d), d.DaysCovered))];
 
     /// <summary>
     /// The heat map's scale: the most written in one day. A day that carries

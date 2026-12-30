@@ -90,7 +90,7 @@ function daily(d) {
       out.push({ day, state: unknown ? 'unknown' : 'off', bytes: 0, read: 0 });
       continue;
     }
-    out.push({ day, state: 'known', bytes: (r.tb - before.tb) * 1e12, read: (r.readTb - before.readTb) * 1e12, spans: gap });
+    out.push({ day, state: 'known', bytes: (r.tb - before.tb) * 1e12, read: (r.readTb - before.readTb) * 1e12, spans: gap, covers: gap ? Math.round((r.day - before.day) / DAY) : 1 });
     before = r;
     gap = false;
   }
@@ -199,10 +199,11 @@ function timeTicks(from, to, most) {
 /**
  * A line over time (Charting/TimeLineChart.cs): broken into runs, with dashed
  * reference lines and dashed paces ahead of the data. `hits` are the points a
- * pointer can rest on.
+ * pointer can rest on. `totals` are Onyx's mark for several days' total: a
+ * hollow dot on the line and its label above, never a spike.
  */
-function timeLine(id, { runs, from, to, min = 0, max, tick, tip, refs = [], ahead = [], label, height = 300 }) {
-  const W = widthOf(id), H = height, L = 72, R = 14, T = 14, B = 32;
+function timeLine(id, { runs, from, to, min = 0, max, tick, tip, refs = [], ahead = [], totals = [], label, height = 300 }) {
+  const W = widthOf(id), H = height, L = 72, R = 14, T = totals.length ? 38 : 14, B = 32;
   const top = niceTop(max - min);
   const x = (t) => L + ((t - from) / (to - from)) * (W - L - R);
   const y = (v) => H - B - ((v - min) / top) * (H - B - T);
@@ -224,6 +225,10 @@ function timeLine(id, { runs, from, to, min = 0, max, tick, tip, refs = [], ahea
   }).join('');
   const paces = ahead.map((a) => `<line x1="${x(a.from.at)}" y1="${y(a.from.v)}" x2="${x(a.to.at)}" y2="${y(a.to.v)}" stroke="${a.color}" stroke-width="2" stroke-dasharray="8 6"/>`).join('');
   const marks = refs.map((r) => `<line x1="${L}" x2="${W - R}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.color}" stroke-width="1.5" stroke-dasharray="6 5"/><text class="ref" x="${W - R - 4}" y="${y(r.v) - 7}" text-anchor="end" style="fill:${r.color}">${r.label}</text>`).join('');
+  const sums = totals.map((t) => {
+    const cx = x(t.at), half = t.label.length * 4.2;
+    return `<line x1="${cx}" x2="${cx}" y1="${T - 14}" y2="${y(min)}" stroke="var(--border-strong)" stroke-dasharray="2 3"/><text x="${Math.min(W - R - half, Math.max(L + half, cx))}" y="${T - 20}" text-anchor="middle">${t.label}</text><circle cx="${cx}" cy="${y(min)}" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`;
+  }).join('');
   // Each point answers for the ground halfway to its neighbours, inside its own run.
   const hits = runs.map((run) => run.map((p, i) => {
     const cx = x(p.at);
@@ -232,7 +237,7 @@ function timeLine(id, { runs, from, to, min = 0, max, tick, tip, refs = [], ahea
   }).join('')).join('');
   $(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     <defs><linearGradient id="g-${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.42"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0.02"/></linearGradient></defs>
-    ${s}<g class="reveal">${lines}${paces}</g>${marks}${cursor(T, H - B)}${hits}</svg>`;
+    ${s}<g class="reveal">${lines}${paces}</g>${marks}${sums}${cursor(T, H - B)}${hits}</svg>`;
 }
 
 /** The dashed line and dot that follow the pointer (see wireTooltip). */
@@ -314,11 +319,12 @@ const range = (id) => Number($(id).value);
 function drawWrites(d) {
   const n = range('r-writes'), days = n ? d.days.slice(-n) : d.days;
   timeLine('v-writes', {
-    runs: [days.map((x) => ({ at: x.day, v: x.bytes, x }))], from: days[0].day, to: days.at(-1).day, max: Math.max(...days.map((x) => x.bytes)), tick: byteTick,
+    runs: [days.map((x) => ({ at: x.day, v: x.spans ? 0 : x.bytes, x }))], from: days[0].day, to: days.at(-1).day, max: Math.max(...days.map((x) => (x.spans ? 0 : x.bytes))), tick: byteTick,
+    totals: days.filter((x) => x.spans).map((x) => ({ at: x.day, label: `${bytes(x.bytes)} over ${x.covers} days` })),
     tip: ({ x }) => {
       if (x.state === 'unknown') return `<b>${dayLong(x.day)}</b>Not recorded`;
       const note = x.state === 'off' ? 'The drive was off all day' : x.spans ? 'Includes writes from the unrecorded stretch before it' : '';
-      return tipHead(dayLong(x.day), bytes(x.bytes)) + (x.state === 'known' ? `<div class="row">Read<span>${bytes(x.read)}</span></div>` : '') + (note ? `<small>${note}</small>` : '');
+      return tipHead(dayLong(x.day), bytes(x.bytes) + (x.spans ? ` over ${x.covers} days` : '')) + (x.state === 'known' ? `<div class="row">Read<span>${bytes(x.read)}</span></div>` : '') + (note ? `<small>${note}</small>` : '');
     },
     label: `${d.name}: bytes written per day over ${days.length} days`,
   });
@@ -326,7 +332,7 @@ function drawWrites(d) {
   const busiest = single.reduce((a, b) => (b.bytes > a.bytes ? b : a)), unknown = days.filter((x) => x.state === 'unknown').length;
   $('writes-note').textContent = `${bytes(total)} over ${single.length} days with a reading, ${bytes(total / single.length)} a day on average. Busiest: ${dayLong(busiest.day)}, ${bytes(busiest.bytes)}.`
     + (unknown ? ` ${unknown} days have no reading.` : '')
-    + days.filter((x) => x.spans).map((x) => ` Left out: ${dayLong(x.day)}, whose ${bytes(x.bytes)} includes the days before it with no reading.`).join('');
+    + days.filter((x) => x.spans).map((x) => ` Left out: ${dayLong(x.day)}, ${bytes(x.bytes)} written over ${x.covers} days and read at once.`).join('');
 }
 
 function drawTemp(d) {
@@ -377,7 +383,7 @@ function drawHeat(d) {
         const t = start + (w * 7 + row) * DAY, x = byDay.get(t);
         if (!x) cells += '<span></span>';
         else if (x.state === 'unknown') cells += `<span class="hm-cell hm-none" data-tip="${esc(`<b>${dayLong(t)}</b>No data`)}"></span>`;
-        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes)))}"></span>`;
+        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes) + (x.spans ? ` over ${x.covers} days` : '')))}"></span>`;
       }
     });
     const label = `${dayShort(from)} - ${dayShort(to)} ${new Date(to).getUTCFullYear()}`;
