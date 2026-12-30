@@ -227,7 +227,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         centre.Children.Add(percent);
         centre.Children.Add(word);
         var low = free < DriveCards.Low;
-        var ring = new UsageRing(1 - free, low ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrush, low ? OnyxTheme.WarningDimBrush : OnyxTheme.AccentDimBrush, centre);
+        var ring = new UsageRing(1 - free, low ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrush, centre);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
         var letter = Ui.Link(Ui.Text(v.Letter, TextStyle.H2, 650, spacing: -0.02, selectable: false), () => Open(drive.Id));

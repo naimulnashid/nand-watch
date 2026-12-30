@@ -23,12 +23,11 @@ public sealed class UsageRing : Grid
     private readonly Brush _track;
     private readonly bool _animate;
 
-    /// <param name="track">The rest of the ring: the fill's dim variant, so the whole reads as one ring in both themes.</param>
-    public UsageRing(double fraction, Brush fill, Brush track, UIElement centre, double size = DefaultSize, bool animate = true)
+    public UsageRing(double fraction, SolidColorBrush fill, UIElement centre, double size = DefaultSize, bool animate = true)
     {
         _fraction = Math.Clamp(fraction, 0, 1);
         _fill = fill;
-        _track = track;
+        _track = Ui.Track(fill);
         _animate = animate && OnyxMotion.Enabled;
         Width = size;
         Height = size;

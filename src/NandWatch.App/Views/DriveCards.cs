@@ -73,7 +73,6 @@ public static class DriveCards
     /// <summary>How far through its life a figure says the drive is: amber from where the status says so too.</summary>
     private static Grid WearBar(double percent, int delay) => Bar(percent / 100, percent >= Worn, delay);
 
-    private static Grid Bar(double fraction, bool warn, int delay) => warn
-        ? Ui.ShareBar(fraction, OnyxTheme.WarningBrush, OnyxTheme.WarningDimBrush, delayMs: delay)
-        : Ui.ShareBar(fraction, OnyxTheme.AccentBrush, OnyxTheme.AccentDimBrush, delayMs: delay);
+    private static Grid Bar(double fraction, bool warn, int delay) =>
+        Ui.ShareBar(fraction, warn ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrush, delayMs: delay);
 }

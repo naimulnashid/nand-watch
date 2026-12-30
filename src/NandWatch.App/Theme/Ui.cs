@@ -279,11 +279,17 @@ public static class Ui
         return chip;
     }
 
-    /// <summary>A thin share bar: a fill in the given colour on its dim track. Anything above zero shows at least a dot.</summary>
-    public static Grid ShareBar(double fraction, Brush fill, Brush track, double height = 6, int delayMs = 0)
+    /// <summary>
+    /// The unused part of a ring or bar: the used part's own colour at 35% (Onyx's
+    /// rule). A -dim fill is for badges, and all but vanishes on a white card.
+    /// </summary>
+    public static SolidColorBrush Track(SolidColorBrush fill) => new(OnyxTheme.WithAlpha(fill.Color, 0.35));
+
+    /// <summary>A thin share bar: a fill in the given colour on its <see cref="Track"/>. Anything above zero shows at least a dot.</summary>
+    public static Grid ShareBar(double fraction, SolidColorBrush fill, double height = 6, int delayMs = 0)
     {
         var grid = new Grid { Height = height, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Border { Background = track, CornerRadius = new CornerRadius(height / 2) });
+        grid.Children.Add(new Border { Background = Track(fill), CornerRadius = new CornerRadius(height / 2) });
         var bar = new Border
         {
             Background = fill,

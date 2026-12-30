@@ -19,13 +19,7 @@ const alerts = [
   <div class="container">
     <div class="section-head">
       <h2 id="charts-title">Every page of the app, live.</h2>
-      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort, change a range or switch drive. Every number is invented.</p>
-    </div>
-    <div class="seg-bar" id="drive-bar">
-      <div class="seg" id="drive-seg" role="radiogroup" aria-label="Drive">
-        <button type="button" role="radio" aria-checked="true" data-drive="0"><Icon name="memoryStick" />Example QLC 512GB</button>
-        <button type="button" role="radio" aria-checked="false" data-drive="1"><Icon name="memoryStick" />Example TLC 2TB</button>
-      </div>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort or change a range. Every number is invented.</p>
     </div>
 
     <div class="gallery" id="gallery">
@@ -89,10 +83,18 @@ const alerts = [
         <div id="v-heat"></div>
       </article>
 
-      <article class="viz">
-        <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
-        <div class="rings" id="v-rings"></div>
-      </article>
+      <div class="pair">
+        <article class="viz">
+          <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
+          <div class="rings" id="v-rings"></div>
+        </article>
+
+        <article class="viz">
+          <header><h3>Unsafe shutdowns</h3><span class="where">Events</span></header>
+          <p>Windows' own record beside the drive's counter. Only the drive notices power cut while the PC sleeps.</p>
+          <div id="v-shutdowns"></div>
+        </article>
+      </div>
 
       <div class="pair">
         <article class="viz">
@@ -118,12 +120,6 @@ const alerts = [
         <header><h3>Storage errors and warnings</h3><span class="where">Events</span></header>
         <p>From Windows' System log, by the disk each names. Click a header to sort, again to reverse.</p>
         <div id="v-storage"></div>
-      </article>
-
-      <article class="viz">
-        <header><h3>Unsafe shutdowns</h3><span class="where">Events</span></header>
-        <p>Windows' own record beside each drive's counter. Only the drive notices power cut while the PC sleeps.</p>
-        <div id="v-shutdowns"></div>
       </article>
 
       <article class="viz">

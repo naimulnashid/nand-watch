@@ -33,16 +33,15 @@ const DAYS = 179;
 
 const DRIVES = [
   { name: 'Example QLC 512GB', id: '****************001.', disk: 1, letter: 'C:', rated: 150, written: 34, poh: 11800, cycles: 1180, unsafe: 44, gb: 70, temp: 37, warn: 87, size: 510.8e9, free: [0.24, 0.17], factor: 0.65 },
-  { name: 'Example TLC 2TB', id: '****************002.', disk: 0, letter: 'D:', rated: 1200, written: 28, poh: 3200, cycles: 1150, unsafe: 28, gb: 55, temp: 45, warn: 85, size: 2000.4e9, free: [0.12, 0.06], factor: 0.5 },
 ];
-const UNRECORDED = [DAYS - 120, DAYS - 118], HOT = DAYS - 30, CLEANUP = DAYS - 50;
+const UNRECORDED = [DAYS - 120, DAYS - 118], CLEANUP = DAYS - 50;
 const UNSAFE = [DAYS - 140, DAYS - 75, DAYS - 9];
 
 const RUNS = [];
 {
   const rnd = mulberry32(20261205);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
-  for (const d of DRIVES) Object.assign(d, { tb: d.written, readTb: d.written * 1.12, readings: [], hotMinutes: 0 });
+  for (const d of DRIVES) Object.assign(d, { tb: d.written, readTb: d.written * 1.12, readings: [] });
   for (let day = 0; day < DAYS; day++) {
     const date = TODAY - (DAYS - 1 - day) * DAY;
     if (date !== TODAY && !UNSAFE.includes(day) && rnd() < 0.08) continue; // off all day
@@ -60,12 +59,10 @@ const RUNS = [];
       });
       if (day >= UNRECORDED[0] && day <= UNRECORDED[1]) continue;
       const failed = rnd() < 0.003;
-      RUNS.push({ at, trigger: hour === first ? 'Sign-in' : 'Hourly', status: failed ? 'Failed' : 'OK', drives: failed ? 0 : 2, ms: 180 + Math.floor(rnd() * 260), backup: hour === first && !failed ? 'OK' : '–', notes: failed ? 'The drive did not answer.' : '' });
+      RUNS.push({ at, trigger: hour === first ? 'Sign-in' : 'Hourly', status: failed ? 'Failed' : 'OK', drives: failed ? 0 : 1, ms: 180 + Math.floor(rnd() * 260), backup: hour === first && !failed ? 'OK' : '–', notes: failed ? 'The drive did not answer.' : '' });
       if (failed) continue;
       for (const d of DRIVES) {
-        const hot = day === HOT && d.letter === 'D:' && (hour === 15 || hour === 16);
-        if (hot) d.hotMinutes += 6;
-        const temp = Math.round(hot ? d.warn + 1 : d.temp + 7 * Math.sin(((hour - 8) / 14) * Math.PI) + 2 * gauss());
+        const temp = Math.round(d.temp + 7 * Math.sin(((hour - 8) / 14) * Math.PI) + 2 * gauss());
         const free = d.size * (d.free[0] + ((d.free[1] - d.free[0]) * day) / DAYS + (d.letter === 'C:' && day >= CLEANUP ? 0.06 : 0) + 0.003 * gauss());
         d.readings.push({ at, day: date, tb: d.tb, readTb: d.readTb, temp, free, poh: d.poh, unsafe: d.unsafe });
       }
@@ -399,13 +396,13 @@ function drawHeat(d) {
     <span class="hm-scale">Less ${[0, 1, 2, 3, 4, 5].map((i) => `<i style="background:var(--hm-${i})"></i>`).join('')} More</span></div>`;
 }
 
-/* ------------------------------------------------------------------ both drives */
+/* ------------------------------------------------------------------ free space and notifications */
 
 function drawRings() {
   $('v-rings').innerHTML = DRIVES.map((d) => {
     const free = d.last.free / d.size, low = free < 0.1, r = 42, round = 2 * Math.PI * r;
     return `<div class="ring-card"><div class="ring" role="img" aria-label="${d.letter} ${num(free * 100, 1)}% free">
-      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke-width="12" stroke="var(--${low ? 'warning' : 'accent'}-dim)"/>
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke-width="12" stroke="var(--${low ? 'warning' : 'accent'})" stroke-opacity="0.35"/>
         <circle class="ring-fill" cx="50" cy="50" r="${r}" fill="none" stroke-width="12" stroke="var(--${low ? 'warning' : 'accent'})" stroke-dasharray="${((1 - free) * round).toFixed(2)} ${round.toFixed(2)}" transform="rotate(-90 50 50)"/></svg>
       <div class="ring-centre"><b${low ? ' style="color:var(--warning)"' : ''}>${num(free * 100, 1)}%</b><span>free</span></div></div>
       <div><b class="ring-name">${d.letter}</b><div>${d.name}</div><div class="ring-bytes">${bytes(d.last.free)} free of ${bytes(d.size)}</div></div></div>`;
@@ -416,7 +413,7 @@ function drawRings() {
 const ALERTS = {
   media: ['Example QLC 512GB: 2 new media errors', 'Data the drive could not read back. Back up what matters on it now.'],
   spare: ['Example QLC 512GB is running out of spare blocks', 'Spare is at 5%, at or below the 5% the drive warns at. Back up what matters on it now.'],
-  hot: ['Example TLC 2TB ran hot', 'It spent 6 more minutes above its warning temperature.'],
+  hot: ['Example QLC 512GB ran hot', 'It spent 6 more minutes above its warning temperature.'],
   wear: ['Example QLC 512GB has written 80% of its rating', '80.1% of its rated endurance (TBW) is written.'],
 };
 function drawToast(key) {
@@ -484,12 +481,12 @@ function drawStorage() {
 
 const shutdownSort = { key: 'day', desc: true };
 function drawShutdowns() {
-  const rows = UNSAFE.map((d, i) => ({ day: TODAY - (DAYS - 1 - d) * DAY, windows: i === 1 ? null : 1, a: 1, b: 1 }));
+  const rows = UNSAFE.map((d, i) => ({ day: TODAY - (DAYS - 1 - d) * DAY, windows: i === 1 ? null : 1, a: 1 }));
   const drive = 'The drive lost power without being told first, from its own Unsafe Shutdowns counter. A count with no Windows record often means power was cut while Windows slept or hibernated.';
-  const cols = [['day', 'Day', false, 'The day each was seen, which is the next start.'], ['windows', 'Windows', true, 'Windows did not shut down cleanly: Kernel-Power 41 or EventLog 6008.'], ['a', DRIVES[0].name, true, drive], ['b', DRIVES[1].name, true, drive]];
+  const cols = [['day', 'Day', false, 'The day each was seen, which is the next start.'], ['windows', 'Windows', true, 'Windows did not shut down cleanly: Kernel-Power 41 or EventLog 6008.'], ['a', DRIVES[0].name, true, drive]];
   const el = $('v-shutdowns');
   el.innerHTML = `<div class="table-wrap"><table><thead><tr>${heads(cols, shutdownSort)}</tr></thead><tbody>${sorted(rows, shutdownSort, (r, k) => r[k]).map((r) =>
-    `<tr><td class="mono">${iso(r.day)}</td><td class="num${r.windows ? '' : ' faint'}">${r.windows ?? '–'}</td><td class="num">+${r.a}</td><td class="num">+${r.b}</td></tr>`).join('')}</tbody></table></div>`;
+    `<tr><td class="mono">${iso(r.day)}</td><td class="num${r.windows ? '' : ' faint'}">${r.windows ?? '–'}</td><td class="num">+${r.a}</td></tr>`).join('')}</tbody></table></div>`;
   wireSort(el, shutdownSort, [], drawShutdowns);
 }
 
@@ -503,7 +500,7 @@ function drawSync() {
     { mark: 'history', label: 'Last good run', value: clock(good), badge: 'On schedule', sub: [`${stamp(good)} · ${ago(good)}`] },
     { mark: 'clock', label: 'Next run', value: '22:07', sub: ['Hourly at seven past, and at sign-in'] },
     { mark: 'database', label: 'Backup', value: clock(backup), sub: [`${stamp(backup)} · ${ago(backup)}`], tip: 'Written once a day and on Sync now, as one complete file.' },
-    { mark: 'layers', label: 'Readings', value: num(DRIVES[0].readings.length * 2), sub: [`Over ${num(DRIVES[0].readings.length)} runs since ${iso(DRIVES[0].readings[0].day)}`] },
+    { mark: 'layers', label: 'Readings', value: num(DRIVES[0].readings.length), sub: [`Over ${num(DRIVES[0].readings.length)} runs since ${iso(DRIVES[0].readings[0].day)}`] },
   ].map(card).join('');
   countUp($('v-sync'));
 }
@@ -536,7 +533,7 @@ function drawCli() {
   $('v-cli').innerHTML = `<b>&gt; nandwatch stats --days 3</b>\n\n` + DRIVES.map((d) => [
     `<b>${d.name}</b>  (id ${d.id}, firmware DEMO1.0)`,
     line('Last reading', `${stamp(d.last.at)}, ${d.last.temp} C (warning ${d.warn} C)`),
-    line('Health', `spare 100% (threshold 5%), no warning bits, 0 media errors, ${num(d.last.unsafe)} unsafe shutdowns, ${num(d.last.poh)} h on, ${d.hotMinutes} min above warning temperature`),
+    line('Health', `spare 100% (threshold 5%), no warning bits, 0 media errors, ${num(d.last.unsafe)} unsafe shutdowns, ${num(d.last.poh)} h on, 0 min above warning temperature`),
     line('Life used', `${num(d.last.tb, 2)} TB written of ${num(d.rated)} TBW = ${num(d.used, 1)}%; the drive's own estimate ${d.own}%`),
     line('Pace', `${bytes(d.p30.rate * 1e12)}/day over 30 days, rating reached ${iso(d.p30.end)}; ${bytes(d.p90.rate * 1e12)}/day over 90 days, rating reached ${iso(d.p90.end)}`),
     line('Written per day', d.days.slice(-3).map((x) => `${iso(x.day).slice(5)} ${x.state === 'off' ? 'off' : bytes(x.bytes)}`).join('  ')),
@@ -546,7 +543,7 @@ function drawCli() {
 
 /* ------------------------------------------------------------------ wiring */
 
-let drive = DRIVES[0];
+const drive = DRIVES[0];
 function drawDrive() {
   drawCards(drive); drawLife(drive); drawWrites(drive); drawTemp(drive); drawFree(drive); drawHeat(drive);
 }
@@ -571,7 +568,6 @@ function radios(id, pick) {
     });
   });
 }
-radios('drive-seg', (b) => { drive = DRIVES[b.dataset.drive]; drawDrive(); });
 radios('alert-seg', (b) => drawToast(b.dataset.alert));
 for (const [id, draw] of [['r-writes', drawWrites], ['r-temp', drawTemp], ['r-free', drawFree]]) $(id).addEventListener('change', () => draw(drive));
 
@@ -613,10 +609,6 @@ function wireTooltip() {
   document.addEventListener('focusout', hide);
   document.addEventListener('scroll', hide, { passive: true });
 }
-
-const bar = $('drive-bar');
-const stick = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 0.5);
-document.addEventListener('scroll', stick, { passive: true });
 
 wireTooltip();
 drawDrive(); drawRings(); drawToast('media'); drawTray(); drawStorage(); drawShutdowns(); drawSync(); drawRuns(); drawCli();
