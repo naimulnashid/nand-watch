@@ -383,7 +383,7 @@ function drawHeat(d) {
         const t = start + (w * 7 + row) * DAY, x = byDay.get(t);
         if (!x) cells += '<span></span>';
         else if (x.state === 'unknown') cells += `<span class="hm-cell hm-none" data-tip="${esc(`<b>${dayLong(t)}</b>No data`)}"></span>`;
-        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t), bytes(x.bytes) + (x.spans ? ` over ${x.covers} days` : '')))}"></span>`;
+        else cells += `<span class="hm-cell fade" style="background:var(--hm-${step(x.bytes)})" data-tip="${esc(tipHead(dayLong(t) + (x.spans ? `, over ${x.covers} days` : ''), bytes(x.bytes)))}"></span>`;
       }
     });
     const label = `${dayShort(from)} - ${dayShort(to)} ${new Date(to).getUTCFullYear()}`;
