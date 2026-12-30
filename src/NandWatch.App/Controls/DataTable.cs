@@ -10,17 +10,18 @@ namespace NandWatch.App.Controls;
 /// A column: its header, an optional info tip, a width, which side it aligns
 /// to (text left, figures right, by default the first column only is left),
 /// for a sortable column the click and whether it is the sorted one, and whether
-/// it takes the spare width (the first column does when none says so).
+/// it takes the spare width (the first column does when none says so). One with a
+/// <c>Hide</c> steps aside while the columns do not all fit, 1 first.
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null, bool Star = false)
+    Action? OnSort = null, string? SortMark = null, bool Star = false, int Hide = 0)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 
     /// <summary>A column that sorts: <paramref name="numeric"/> ones (figures, dates) start largest first, names A to Z.</summary>
     public static Column Sorted(string header, string key, Sort sort, Action<Sort> set, bool numeric = true,
-        bool? left = null, bool star = false, (string Label, string Text)? tip = null) =>
-        new(header, tip, Left: left, OnSort: () => set(sort.Next(key, numeric)), SortMark: sort.Key == key ? sort.Mark : null, Star: star);
+        bool? left = null, bool star = false, (string Label, string Text)? tip = null, int hide = 0) =>
+        new(header, tip, Left: left, OnSort: () => set(sort.Next(key, numeric)), SortMark: sort.Key == key ? sort.Mark : null, Star: star, Hide: hide);
 }
 
 /// <summary>
@@ -36,6 +37,7 @@ public sealed class DataTable
     /// <summary>Vertical padding of a body cell.</summary>
     public double RowPadding { get; init; } = 13;
     private readonly Grid _grid = new();
+    private readonly OnyxTableFit _fit;
     private readonly List<Column> _columns;
     private int _row;
     private Border? _lastWash;
@@ -52,6 +54,7 @@ public sealed class DataTable
             });
         }
         AddHeader();
+        _fit = new OnyxTableFit(_grid, star, [.. _columns.Select((c, i) => (c.Hide, i)).Where(c => c.Hide > 0).OrderBy(c => c.Hide).Select(c => c.i)]);
     }
 
     private void AddHeader()
@@ -184,15 +187,15 @@ public sealed class DataTable
     /// content infinite width, so the star column grew to the longest name and
     /// a single long one put a scroll bar under the whole table.
     /// </summary>
-    public Grid Build() => _grid;
+    public OnyxTableFit Build() => _fit;
 
     /// <summary>
     /// The table for a pager to sit under: without the rule below its last
     /// row, because the pager draws that line itself and two would show.
     /// </summary>
-    public Grid BuildAbovePager()
+    public OnyxTableFit BuildAbovePager()
     {
         if (_lastWash is { } last) last.BorderThickness = new Thickness(0, last.BorderThickness.Top, 0, 0);
-        return _grid;
+        return _fit;
     }
 }

@@ -70,12 +70,12 @@ public sealed class EventsPage(PageContext ctx) : IPage
             block.Children.Add(head);
             if (disk.Key is { } n && !d.Disks.ContainsKey(n))
                 block.Children.Add(Parts.Note("Not one of the drives this app reads: removable, or no longer attached."));
-            Column Head(string header, string key, bool numeric = true, bool? left = null) => Column.Sorted(header, key, _storageSort, to =>
+            Column Head(string header, string key, bool numeric = true, bool? left = null, int hide = 0) => Column.Sorted(header, key, _storageSort, to =>
             {
                 _storageSort = to;
                 ctx.Redraw();
-            }, numeric, left);
-            var table = new DataTable([Head("Event", "event", numeric: false), Head("Level", "level", left: true), Head("Count", "count"), Head("First", "first"), Head("Last", "last")]);
+            }, numeric, left, hide: hide);
+            var table = new DataTable([Head("Event", "event", numeric: false), Head("Level", "level", left: true), Head("Count", "count"), Head("First", "first", hide: 1), Head("Last", "last")]);
             // Windows numbers its levels from the worst down, so the sign turns.
             foreach (var g in Tables.Rows(disk, x => _storageSort.Key switch
             {

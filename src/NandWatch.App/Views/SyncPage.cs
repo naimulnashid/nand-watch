@@ -219,14 +219,14 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private UIElement RunsTable(IReadOnlyList<RunRow> runs, TimeZoneInfo zone)
     {
-        Column Head(string header, string key, bool words = false, bool star = false) => Column.Sorted(header, key, _runsSort, to =>
+        Column Head(string header, string key, bool words = false, bool star = false, int hide = 0) => Column.Sorted(header, key, _runsSort, to =>
         {
             _runsSort = to;
             _runsPage = 1;
             ctx.Redraw();
-        }, numeric: !words, left: words || key == "started", star: star);
+        }, numeric: !words, left: words || key == "started", star: star, hide: hide);
         var table = new DataTable([Head("Started", "started"), Head("Trigger", "trigger", words: true), Head("Status", "status", words: true),
-            Head("Drives", "drives"), Head("Time", "time"), Head("Backup", "backup", words: true), Head("Notes", "notes", words: true, star: true)]);
+            Head("Drives", "drives", hide: 1), Head("Time", "time", hide: 2), Head("Backup", "backup", words: true), Head("Notes", "notes", words: true, star: true)]);
         foreach (var r in runs)
         {
             var kind = r.Status switch { "ok" => Ui.BadgeKind.Ok, "partial" => Ui.BadgeKind.Caution, "running" => Ui.BadgeKind.Plain, _ => Ui.BadgeKind.Bad };
@@ -261,12 +261,12 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private UIElement RefusalsTable(IReadOnlyList<RefusalRow> refusals, TimeZoneInfo zone)
     {
-        Column Head(string header, string key, bool numeric = false) => Column.Sorted(header, key, _refusalsSort, to =>
+        Column Head(string header, string key, bool numeric = false, bool star = false, int hide = 0) => Column.Sorted(header, key, _refusalsSort, to =>
         {
             _refusalsSort = to;
             ctx.Redraw();
-        }, numeric, left: numeric ? null : true);
-        var table = new DataTable([Head("Drive", "drive"), Head("Request", "request"), Head("Since", "since", numeric: true), Head("Firmware", "firmware"), Head("What Windows said", "said")]);
+        }, numeric, left: numeric ? null : true, star: star, hide: hide);
+        var table = new DataTable([Head("Drive", "drive"), Head("Request", "request"), Head("Since", "since", numeric: true), Head("Firmware", "firmware", hide: 1), Head("What Windows said", "said", star: true)]);
         foreach (var r in Tables.Rows(refusals, x => _refusalsSort.Key switch
         {
             "request" => x.Request,
