@@ -1,0 +1,167 @@
+---
+import Icon from './Icon.astro';
+import Shot from './Shot.astro';
+import { screenshot } from '../lib/screenshots';
+import { LINKS } from '../lib/site';
+
+const widths = [640, 960, 1280, 1600, 1920, 2560];
+const sizes = '(min-width: 1480px) 1260px, calc(90vw - 72px)';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="hero-copy rise">
+      <h1 id="hero-title"><span class="line">How worn your SSDs are,</span> <span class="line accent">and how fast it is happening.</span></h1>
+      <p class="hero-lead">
+        A native Windows app. A drive only knows its totals so far; this records them every hour, and works out the pace.
+      </p>
+      <div class="buttons">
+        <a class="button button-primary" href={LINKS.download}>
+          <Icon name="download" />
+          Download for Windows
+        </a>
+        <a class="button button-secondary" href={LINKS.repo}>
+          <Icon name="github" />
+          View on GitHub
+        </a>
+      </div>
+      <ul class="hero-facts" aria-label="At a glance">
+        <li><Icon name="check" /> Free, MIT license</li>
+        <li><Icon name="check" /> No account, no network, no administrator</li>
+        <li><Icon name="check" /> NVMe drives · Windows 10 2004+ · x64</li>
+      </ul>
+    </div>
+
+    <figure class="hero-shots rise" style="animation-delay: 80ms">
+      <div class="behind">
+        <Shot
+          class="frame"
+          shot={screenshot('drive')}
+          alt="One drive's page: its key figures, then data written against its rating, with the pace drawn ahead"
+          widths={widths}
+          sizes={sizes}
+          crop={16 / 10}
+          eager
+        />
+      </div>
+      <Shot
+        class="frame front"
+        shot={screenshot('overview')}
+        alt="The app's overview: each drive's life used, its own estimate, spare blocks and pace, then temperature, power-on time, unsafe shutdowns and media errors"
+        widths={widths}
+        sizes={sizes}
+        crop={16 / 10}
+        eager
+      />
+      <figcaption>Every drive in front, one drive's charts behind. Every number is invented.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-top: clamp(28px, 2.6vw, 44px);
+    padding-bottom: clamp(36px, 3.4vw, 56px);
+    background:
+      radial-gradient(900px 560px at 4% -12%, var(--accent-glow), transparent 70%),
+      radial-gradient(760px 560px at 100% 52%, var(--accent-glow), transparent 70%);
+  }
+
+  /* Two lines on wide screens, one phrase each; phones wrap within them. */
+  h1 {
+    font-size: clamp(2.3rem, 5.6vw, 4.4rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+  }
+
+  h1 .line {
+    display: block;
+  }
+
+  h1 .accent {
+    color: var(--accent-bright);
+  }
+
+  .hero-lead {
+    margin-top: 22px;
+    color: var(--text-dim);
+    font-size: var(--fs-h2);
+    line-height: 1.5;
+  }
+
+  /* One line where it fits; below that it wraps like any paragraph. */
+  @media (min-width: 1240px) {
+    .hero-lead {
+      white-space: nowrap;
+    }
+  }
+
+  .buttons {
+    margin-top: 30px;
+  }
+
+  .hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+    font-weight: 500;
+  }
+
+  .hero-facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hero-facts :global(svg) {
+    width: 16px;
+    height: 16px;
+    color: var(--accent-bright);
+  }
+
+  /* The overview in front, a drive's page behind it, raised and to the right. */
+  .hero-shots {
+    position: relative;
+    margin-top: clamp(28px, 2.6vw, 44px);
+    padding-top: clamp(28px, 4vw, 52px);
+  }
+
+  .hero-shots :global(.front) {
+    position: relative;
+    width: 90%;
+  }
+
+  .behind {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 90%;
+    opacity: 0.9;
+  }
+
+  .hero-shots figcaption {
+    margin-top: 16px;
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+  }
+
+  @media (max-width: 640px) {
+    .behind {
+      display: none;
+    }
+
+    .hero-shots {
+      padding-top: 0;
+    }
+
+    .hero-shots :global(.front) {
+      width: 100%;
+    }
+  }
+</style>

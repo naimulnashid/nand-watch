@@ -1,0 +1,173 @@
+---
+import Icon from './Icon.astro';
+
+const traps = [
+  {
+    name: 'Reading a drive',
+    items: [
+      'A data unit is 512,000 bytes, and ratings are decimal: binary terabytes are never mixed in.',
+      'Temperatures are in kelvin, and zero means "not reported": never shown as -273°C.',
+      "The totals are 128-bit: each is read whole, and the drive's raw page is kept with it.",
+      "A request a drive refuses goes into its own error log: it is not sent again on that firmware.",
+      'A reply of the wrong kind is refused: Intel RST can send one structure in place of another.',
+    ],
+  },
+  {
+    name: 'Turning it into days',
+    items: [
+      'A day the PC was off is a true zero; a day with no reading says "Not recorded".',
+      'The first day back carries the writes before it: it is marked, and never the busiest day.',
+      'A counter that goes backwards is a new baseline, never negative use.',
+      'Totals are stored, not differences: a corrected rule recomputes the whole history.',
+      'A missing database is restored from its backup, never started again empty.',
+    ],
+  },
+];
+---
+
+<section class="section" id="how" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="how-title">From a drive's counters to a chart.</h2>
+      <p class="lead">One reading takes well under a second. Each trap below is handled; left alone, any of them would give a wrong figure.</p>
+    </div>
+
+    <ol class="flow" aria-label="The data path">
+      <li class="glow node">
+        <span class="node-title"><Icon name="clock" /> Every hour</span>
+        <span class="muted">A scheduled task runs as you, at seven past and at sign-in, then ends.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="hardDrive" /> Ask the drive</span>
+        <span class="muted">Two read-only NVMe requests through Windows' own driver.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="database" /> SQLite</span>
+        <span class="muted">Every reading, on another drive, with a daily backup in one file.</span>
+      </li>
+      <li class="glow node app">
+        <span class="node-title"><Icon name="monitor" /> The app</span>
+        <span class="muted">Pages and charts. It refreshes by itself when a reading lands.</span>
+      </li>
+    </ol>
+
+    <div class="traps">
+      {
+        traps.map((t) => (
+          <article class="card trap">
+            <h3>{t.name}: {t.items.length} traps it handles</h3>
+            <ul>{t.items.map((item) => <li><Icon name="check" />{item}</li>)}</ul>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .flow {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .node {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 18px 20px;
+    font-size: var(--fs-body);
+  }
+
+  .node-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+  }
+
+  .node-title :global(svg) {
+    width: 20px;
+    height: 20px;
+    color: var(--accent-bright);
+  }
+
+  .app {
+    border-color: var(--accent);
+  }
+
+  /* The arrow to the next step: down on phones, right on wide screens. */
+  .node:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid var(--text-faint);
+    border-bottom: 2px solid var(--text-faint);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  @media (min-width: 900px) {
+    .flow {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .node:not(:last-child)::after {
+      left: auto;
+      right: -20px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%) rotate(-45deg);
+    }
+  }
+
+  .traps {
+    display: grid;
+    gap: var(--gap-grid);
+    margin-top: 28px;
+  }
+
+  @media (min-width: 900px) {
+    .traps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .trap {
+    border-top: 3px solid var(--accent);
+  }
+
+  .trap h3 {
+    margin-bottom: 14px;
+  }
+
+  .trap ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-body);
+  }
+
+  .trap li {
+    display: flex;
+    gap: 10px;
+  }
+
+  .trap li :global(svg) {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    margin-top: 3px;
+    color: var(--accent-bright);
+  }
+</style>

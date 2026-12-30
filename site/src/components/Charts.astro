@@ -1,0 +1,144 @@
+---
+/**
+ * Every chart and list in the app, drawn live by scripts/charts.js from a
+ * fixed seed: the same on every load, and nobody's drives. The ids are where
+ * the script draws; each card names the page it is on.
+ */
+import '../styles/charts.css';
+import Icon from './Icon.astro';
+
+const alerts = [
+  ['media', 'Media errors'],
+  ['spare', 'Spare blocks'],
+  ['hot', 'Ran hot'],
+  ['wear', 'Wear'],
+];
+---
+
+<section class="section" id="charts" aria-labelledby="charts-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="charts-title">Every page of the app, live.</h2>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort, change a range or switch drive. Every number is invented.</p>
+    </div>
+    <div class="seg-bar" id="drive-bar">
+      <div class="seg" id="drive-seg" role="radiogroup" aria-label="Drive">
+        <button type="button" role="radio" aria-checked="true" data-drive="0"><Icon name="memoryStick" />Example QLC 512GB</button>
+        <button type="button" role="radio" aria-checked="false" data-drive="1"><Icon name="memoryStick" />Example TLC 2TB</button>
+      </div>
+    </div>
+
+    <div class="gallery" id="gallery">
+      <article class="viz">
+        <header><h3><span id="drive-name"></span> <span class="badge ok">Healthy</span></h3><span class="where">Overview</span></header>
+        <div class="stats" id="v-cards"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Life</h3><span class="where">Drive</span></header>
+        <div class="chart" id="v-life"></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>Written</span>
+          <span><i style="background:var(--accent-bright)"></i>Last 30 days' pace</span>
+          <span><i style="background:var(--text-dim)"></i>Last 90 days' pace</span>
+        </div>
+        <p class="note" id="life-note"></p>
+      </article>
+
+      <article class="viz">
+        <header><h3>Written per day</h3><span class="where">Drive</span></header>
+        <div class="viz-bar">
+          <p>A day the drive was off is a true zero. A day with no reading sits there too, and its tooltip says "Not recorded".</p>
+          <label class="range"><span class="visually-hidden">Written per day range</span>
+            <select id="r-writes"><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All</option></select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </div>
+        <div class="chart" id="v-writes"></div>
+        <p class="note" id="writes-note"></p>
+      </article>
+
+      <div class="pair">
+        <article class="viz">
+          <header><h3>Temperature</h3><span class="where">Drive</span></header>
+          <div class="viz-bar">
+            <p>Every hour, broken where the PC was off.</p>
+            <label class="range"><span class="visually-hidden">Temperature range</span>
+              <select id="r-temp"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><Icon name="chevronDown" class="chevron" />
+            </label>
+          </div>
+          <div class="chart" id="v-temp"></div>
+          <p class="note" id="temp-note"></p>
+        </article>
+
+        <article class="viz">
+          <header><h3>Free space</h3><span class="where">Drive</span></header>
+          <div class="viz-bar">
+            <p>The axis fits what is free, not the volume's size.</p>
+            <label class="range"><span class="visually-hidden">Free space range</span>
+              <select id="r-free"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All</option></select><Icon name="chevronDown" class="chevron" />
+            </label>
+          </div>
+          <div class="chart" id="v-free"></div>
+          <p class="note" id="free-note"></p>
+        </article>
+      </div>
+
+      <article class="viz">
+        <header><h3>Activity</h3><span class="where">Drive</span></header>
+        <p>Bytes written each day, over the whole history. Outlined days have no reading.</p>
+        <div id="v-heat"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
+        <div class="rings" id="v-rings"></div>
+      </article>
+
+      <div class="pair">
+        <article class="viz">
+          <header><h3>Notifications</h3><span class="where">Windows</span></header>
+          <p>Each problem is announced once, when it appears.</p>
+          <div class="seg seg-sm" id="alert-seg" role="radiogroup" aria-label="Notification">
+            {alerts.map(([key, label], i) => <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-alert={key}>{label}</button>)}
+          </div>
+          <div class="stage" id="v-toast" aria-live="polite"></div>
+        </article>
+
+        <article class="viz">
+          <header><h3>Tray icon</h3><span class="where">Optional</span></header>
+          <p>Hovering it names each drive and its state. A right-click opens the menu.</p>
+          <div class="stage tray">
+            <div class="tray-tip" id="v-tray-tip"></div>
+            <div class="menu" id="v-menu" role="group" aria-label="The tray menu"></div>
+          </div>
+        </article>
+      </div>
+
+      <article class="viz">
+        <header><h3>Storage errors and warnings</h3><span class="where">Events</span></header>
+        <p>From Windows' System log, by the disk each names. Click a header to sort, again to reverse.</p>
+        <div id="v-storage"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Unsafe shutdowns</h3><span class="where">Events</span></header>
+        <p>Windows' own record beside each drive's counter. Only the drive notices power cut while the PC sleeps.</p>
+        <div id="v-shutdowns"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Runs</h3><span class="where">Sync Status</span></header>
+        <div class="stats" id="v-sync"></div>
+        <div id="v-runs"></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>nandwatch stats</h3><span class="where">Command line</span></header>
+        <pre class="term" id="v-cli" tabindex="0"></pre>
+      </article>
+    </div>
+  </div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+</section>
+
+<script src="../scripts/charts.js"></script>

@@ -3,6 +3,7 @@
 [![CI](https://github.com/naimulnashid/nand-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/naimulnashid/nand-watch/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/naimulnashid/nand-watch)](https://github.com/naimulnashid/nand-watch/releases/latest)
 [![MIT license](https://img.shields.io/github/license/naimulnashid/nand-watch)](LICENSE)
+[![Website](https://img.shields.io/badge/website-live-2F80ED)](https://nand-watch-site.vercel.app/)
 
 A Windows app that keeps a permanent history of each NVMe drive's own health
 counters (bytes written, wear, spare blocks, temperature, errors) and turns it
@@ -15,7 +16,8 @@ calls, no account.
 
 Every figure below is invented: two "Example" drives from `nandwatch
 demo-data`, nobody's real drives. `scripts\Capture-Readme.ps1` makes them again
-when the app changes. Each shows in the theme your GitHub is set to.
+when the app changes. Each shows in the theme your GitHub is set to. The
+[project site](https://nand-watch-site.vercel.app/) draws every page live, on an invented history too.
 
 <details open>
 <summary><b>Overview</b>: each drive's life used, health and pace; free space as rings</summary>
@@ -318,6 +320,9 @@ On Windows, in PowerShell from the repo root:
 powershell -ExecutionPolicy Bypass -File scripts\Package-Release.ps1   # the release zip, in artifacts\
 powershell -ExecutionPolicy Bypass -File scripts\Capture-Readme.ps1   # the README's screenshots, from invented data
 ```
+
+**The project site** is built with Astro, by `npm ci` and `npm run build` in
+`site\`; see [site/README.md](site/README.md).
 
 ## Contributing, license and support
 

@@ -23,3 +23,8 @@ demo-data/
 # Screenshots taken while developing can show real usage. Anchored: the
 # README's own, made from invented data, will live in docs/screenshots/.
 /screenshots/
+
+# The project site (Astro): build output, its cache and its packages
+site/dist/
+site/.astro/
+site/node_modules/
