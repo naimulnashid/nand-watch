@@ -119,11 +119,11 @@ public sealed class SyncPage(PageContext ctx) : IPage
         status.Children.Add(badge);
 
         var cards = Parts.Grid(240,
-            Parts.FigureCard(LineIcon.LastRun, "Last good run", status, d.Summary.LastOk is { } l ? $"{Format.Stamp(l, zone)} · {Format.Ago(l, _now)}" : null),
-            Parts.FigureCard(LineIcon.NextRun, "Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
-            Parts.FigureCard(LineIcon.Backup, "Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.Headline(b, _now, zone) : "Never"),
+            Parts.FigureCard(LineIcon.History, "Last good run", status, d.Summary.LastOk is { } l ? $"{Format.Stamp(l, zone)} · {Format.Ago(l, _now)}" : null),
+            Parts.FigureCard(LineIcon.CalendarClock, "Next run", Parts.TextValue(NextRun(d, zone)), NextRunLine(d), 40),
+            Parts.FigureCard(LineIcon.DatabaseBackup, "Backup", Parts.TextValue(d.Summary.LastBackup is { } b ? Format.Headline(b, _now, zone) : "Never"),
                 d.Summary.LastBackup is { } b2 ? $"{Format.Stamp(b2, zone)} · {Format.Ago(b2, _now)}" : null, 80, "Written once a day and on Sync now, as one complete file."),
-            Parts.FigureCard(LineIcon.Readings, "Readings", Parts.CountValue(d.Summary.Readings),
+            Parts.FigureCard(LineIcon.Activity, "Readings", Parts.CountValue(d.Summary.Readings),
                 $"Over {Format.Count(d.Summary.Runs)} {(d.Summary.Runs == 1 ? "run" : "runs")}" + (d.Summary.First is { } first ? $" since {Format.Date(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(first, zone).DateTime))}" : ""), 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);

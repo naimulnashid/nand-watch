@@ -97,7 +97,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(Parts.PageHead(s.Drive.Title, sub, before: back, after: status));
-        var edit = Ui.Button(LineIcon.Of(LineIcon.Edit, OnyxTheme.TextBrush, 18), padding: new Thickness(10));
+        var edit = Ui.Button(LineIcon.Of(LineIcon.Pencil, OnyxTheme.TextBrush, 18), padding: new Thickness(10));
         edit.VerticalAlignment = VerticalAlignment.Bottom;
         edit.Margin = new Thickness(0, 0, 0, 35); // the head's own, so the two end on one line
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "Edit drive");

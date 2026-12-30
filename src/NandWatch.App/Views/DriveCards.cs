@@ -20,7 +20,7 @@ public static class DriveCards
     public static Border Life(LifeEstimate life, int delay)
     {
         var used = life.UsedByWritesPercent;
-        return Parts.FigureCard(LineIcon.LifeUsed, "Life used by writes",
+        return Parts.FigureCard(LineIcon.Gauge, "Life used by writes",
             used is { } u ? Parts.NumberValue((double)u, v => v.ToString("N1"), "%", u >= Worn ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrightBrush) : Parts.TextValue("–"),
             used is null ? $"{Format.BytesText((double)life.WrittenTb * 1e12)} written; no endurance rating is known for this model"
                          : $"{Format.BytesText((double)life.WrittenTb * 1e12)} of {Format.Tbw(life.RatedTbw!.Value)} written", delay,
@@ -29,13 +29,13 @@ public static class DriveCards
     }
 
     public static Border Estimate(LatestReading latest, int delay) =>
-        Parts.FigureCard(LineIcon.Estimate, "Drive's own estimate",
+        Parts.FigureCard(LineIcon.HeartPulse, "Drive's own estimate",
             Parts.NumberValue(latest.PercentageUsed ?? 0, v => Math.Round(v).ToString("N0"), "% used", latest.PercentageUsed >= Worn ? OnyxTheme.WarningBrush : null),
             null, delay, "The drive's own Percentage Used, worked out by its maker. It moves in whole steps and can pass 100%.",
             latest.PercentageUsed is { } own ? WearBar(own, delay) : null);
 
     public static Border Pace(LifeEstimate life, int historyDays, int delay) =>
-        Parts.FigureCard(LineIcon.Pace, "Pace",
+        Parts.FigureCard(LineIcon.TrendingUp, "Pace",
             life.Rate30 is { } rate ? Parts.NumberValue((double)(rate.TbPerDay * 1000), v => v.ToString("N1"), "GB/day") : Parts.TextValue("Not yet"),
             PaceLine(life, historyDays), delay,
             "When the 30-day and the 90-day pace meet the rating; the drive's page has the dates. The rating is the warranty's limit, not a failure date.");
@@ -53,7 +53,7 @@ public static class DriveCards
     public static Border Temperature(LatestReading? latest, int delay)
     {
         var hot = latest?.SensorTemperatureC is { } t && latest.WarningTemperatureC is { } w && t >= w;
-        return Parts.FigureCard(LineIcon.Temperature, "Temperature",
+        return Parts.FigureCard(LineIcon.Thermometer, "Temperature",
             latest?.SensorTemperatureC is { } c ? Parts.NumberValue(c, v => Math.Round(v).ToString("N0"), "°C", hot ? OnyxTheme.WarningBrush : null) : Parts.TextValue("–"),
             latest?.WarningTemperatureC is { } warn ? $"The drive warns at {warn}°C" : latest?.SensorTemperatureC is null ? "Not reported by the drive" : null, delay,
             bar: latest is { SensorTemperatureC: { } now, WarningTemperatureC: { } limit and > 0 } ? Bar((double)now / limit, hot, delay) : null);
@@ -65,7 +65,7 @@ public static class DriveCards
         var free = volumes.Sum(v => (double)v.FreeBytes);
         var total = volumes.Sum(v => (double)v.TotalBytes);
         var low = volumes.Any(v => v.TotalBytes > 0 && (double)v.FreeBytes / v.TotalBytes < Low);
-        return Parts.FigureCard(LineIcon.Drive, "Free space",
+        return Parts.FigureCard(LineIcon.MemoryStick, "Free space",
             total > 0 ? Parts.NumberValue(free / total * 100, v => v.ToString("N1"), "%", low ? OnyxTheme.WarningBrush : null) : Parts.TextValue("–"),
             total > 0 ? $"{Format.BytesText(free)} of {Format.BytesText(total)}" : "No volume on this drive", delay);
     }

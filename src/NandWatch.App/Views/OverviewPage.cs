@@ -109,7 +109,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             body.Children.Add(Parts.Grid(220,
                 DriveCards.Life(life, delay),
                 DriveCards.Estimate(latest, delay + 40),
-                Parts.FigureCard(LineIcon.Spare, "Spare blocks",
+                Parts.FigureCard(LineIcon.Layers, "Spare blocks",
                     Parts.NumberValue(latest.AvailableSpare ?? 0, v => Math.Round(v).ToString("N0"), "%",
                         latest.AvailableSpare <= latest.SpareThreshold ? OnyxTheme.DangerBrush : null),
                     $"The drive warns at {latest.SpareThreshold}%", delay + 80),
@@ -117,11 +117,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
             body.Children.Add(Parts.Grid(220,
                 DriveCards.Temperature(latest, delay + 160),
-                Parts.FigureCard(LineIcon.PowerOn, "Power-on time", Parts.CountValue(latest.PowerOnHours ?? 0, "h"),
+                Parts.FigureCard(LineIcon.Clock, "Power-on time", Parts.CountValue(latest.PowerOnHours ?? 0, "h"),
                     latest.PowerCycles is { } cycles ? $"Over {Format.Count(cycles)} power cycles" : null, delay + 200),
-                Parts.FigureCard(LineIcon.UnsafeShutdowns, "Unsafe shutdowns", Parts.CountValue(latest.UnsafeShutdowns ?? 0),
+                Parts.FigureCard(LineIcon.ZapOff, "Unsafe shutdowns", Parts.CountValue(latest.UnsafeShutdowns ?? 0),
                     null, delay + 240, "Times the drive lost power without being told first, over its whole life."),
-                Parts.FigureCard(LineIcon.MediaErrors, "Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? OnyxTheme.DangerBrush : null),
+                Parts.FigureCard(LineIcon.TriangleAlert, "Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? OnyxTheme.DangerBrush : null),
                     latest.MediaErrors > 0 ? "Back up now" : null, delay + 280, "Data the drive could not read back, over its whole life.")));
         }
         else
@@ -133,7 +133,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
                     : "Intel RST does not pass this drive's health log on to a standard account, so its wear, data written and spare are not recorded yet. Temperature, free space and the error log are recorded every hour. scripts\\Install.ps1 -RstReader adds a daily read through Intel RST (one administrator approval)."), new Thickness(25.6)));
             body.Children.Add(Parts.Grid(220,
                 DriveCards.Temperature(latest, delay),
-                Parts.FigureCard(LineIcon.ErrorLog, "Error log",
+                Parts.FigureCard(LineIcon.ScrollText, "Error log",
                     d.ErrorLog is { Value: > 0 } log ? Parts.CountValue(log.Value) : Parts.TextValue("Empty"),
                     d.ErrorLog is { Value: > 0 } l2 ? $"The newest entry's number, unchanged since {Format.When(l2.Since, _now, TimeZoneInfo.Local)}. Rejected requests from software add to it; it is not wear." : null,
                     delay + 40)));
@@ -155,7 +155,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
             Background = Ui.OnPage(OnyxTheme.AccentDimBrush),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = LineIcon.Of(LineIcon.Drive, OnyxTheme.AccentBrightBrush, 22, 1.75),
+            Child = LineIcon.Of(LineIcon.MemoryStick, OnyxTheme.AccentBrightBrush, 22, 1.75),
         };
 
         var name = Ui.Text(d.Drive.Title, TextStyle.H2, 600, spacing: -0.02, selectable: false);
@@ -177,7 +177,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
         // The way into a drive's history is its one action, so it is the accent button, not a link.
         var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
-        words.Children.Add(LineIcon.Of(LineIcon.Chart, OnyxTheme.AccentBrightBrush));
+        words.Children.Add(LineIcon.Of(LineIcon.ChartLine, OnyxTheme.AccentBrightBrush));
         words.Children.Add(Ui.Text("Charts and history", TextStyle.Small, 570, OnyxTheme.AccentBrightBrush, selectable: false));
         var open = Ui.Button(words, primary: true, onPage: true);
         open.VerticalAlignment = VerticalAlignment.Center;
