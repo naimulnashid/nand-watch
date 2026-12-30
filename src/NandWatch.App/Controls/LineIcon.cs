@@ -46,6 +46,9 @@ public static class LineIcon
     public const string ArrowDownUp =
         "M3 16 l4 4 l4 -4 M7 20 V4 M21 8 l-4 -4 l-4 4 M17 4 v16";
 
+    public const string AudioWaveform =
+        "M2 13 a2 2 0 0 0 2 -2 V7 a2 2 0 0 1 4 0 v13 a2 2 0 0 0 4 0 V4 a2 2 0 0 1 4 0 v13 a2 2 0 0 0 4 0 v-4 a2 2 0 0 1 2 -2";
+
     public const string CalendarClock =
         "M16 2 v3 M17 15.5 v1.7 l1 0.625 M21 8.936 V5 a2 2 0 0 0 -2 -2 H5 a2 2 0 0 0 -2 2 v14 a2 2 0 0 0 2 2 h3.935 M3 9 h9.873 M8 2 v3 M12 17 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z";
 
@@ -102,6 +105,9 @@ public static class LineIcon
 
     public const string MousePointerClick =
         "M14 4.1 L12 6 M5.1 8 l-2.9 -0.8 M6 12 l-1.9 2 M7.2 2.2 L8 5.1 M9.037 9.69 a0.498 0.498 0 0 1 0.653 -0.653 l11 4.5 a0.5 0.5 0 0 1 -0.074 0.949 l-4.349 1.041 a1 1 0 0 0 -0.74 0.739 l-1.04 4.35 a0.5 0.5 0 0 1 -0.95 0.074 Z";
+
+    public const string PackageX =
+        "M12 22 V12 M16.5 14.5 l5 5 M16.5 19.5 l5 -5 M21 10.5 V8 a2 2 0 0 0 -1 -1.73 l-7 -4 a2 2 0 0 0 -2 0 l-7 4 A2 2 0 0 0 3 8 v8 a2 2 0 0 0 1 1.729 l7 4 a2 2 0 0 0 2 0.001 l0.13 -0.074 M3.29 7 L12 12 l8.71 -5 M7.5 4.27 l8.997 5.148";
 
     public const string Pencil =
         "M21.174 6.812 a1 1 0 0 0 -3.986 -3.987 L3.842 16.174 a2 2 0 0 0 -0.5 0.83 l-1.321 4.352 a0.5 0.5 0 0 0 0.623 0.622 l4.353 -1.32 a2 2 0 0 0 0.83 -0.497 Z M15 5 l4 4";
