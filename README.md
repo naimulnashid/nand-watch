@@ -70,7 +70,7 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 - **A projected end date** as a range, from the last 30 and 90 days of use,
   once there are two weeks of history.
 - **A page of charts per drive**: data written against its rating with the
-  pace drawn ahead to where it reaches it; written per day, where a day the
+  pace drawn ahead to where it reaches it; written or read per day, where a day the
   PC was off is a true zero and a day nothing was recorded says "Not
   recorded"; temperature against the drive's warning; free space; and a
   calendar heat map of each day's writes. Each chart has its own range.

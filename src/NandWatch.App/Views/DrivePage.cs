@@ -33,6 +33,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private static readonly TimeSpan Horizon = TimeSpan.FromDays(15 * 365.25);
 
     private int _writeDays, _tempDays = 30, _spaceDays;   // 0 is all of the history
+    private bool _showReads;   // opens on writes: they are what wears the drive
     private DriveDetail? _d;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private DateTimeOffset? _first;
@@ -119,7 +120,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         if (s.Latest is { HasHealth: true } && s.Life is { } life)
         {
             page.Children.Add(LifePanel(d, life));
-            page.Children.Add(WritesPanel(d));
+            page.Children.Add(OnyxRedrawable.Of((redraw, rise) => PerDayPanel(d, redraw, rise)));
         }
         else
             page.Children.Add(Ui.Panel("Writes and wear", null, null, Parts.Note(s.HealthRefused is not null
@@ -165,7 +166,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var active = blocks.Sum(b => b.ActiveDays);
         body.Children.Add(HeatmapView.Legend(
             $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}" +
-            string.Concat(totals.Values.Select(t => $", and {t} read at once"))));
+            string.Concat(totals.Values.Select(t => $", and {t} counted at once"))));
         return Ui.Panel("Activity", null, null, body);
     }
 
@@ -232,47 +233,62 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         return $"{used}{paces} TBW is the warranty's limit, not a failure date.";
     }
 
-    /* -------------------------------------------------------------- Writes */
+    /* ---------------------------------------------------- Written and read */
 
-    private Border WritesPanel(DriveDetail d)
+    /// <summary>
+    /// Bytes written or read a day, one at a time (Onyx's rule for two measures
+    /// on different scales): on one axis a heavy day of reads flattens the
+    /// writes, which are what wears the drive.
+    /// </summary>
+    private Border PerDayPanel(DriveDetail d, Action redraw, bool rise)
     {
+        var days = _showReads ? d.Reads : d.Writes;
+        var others = (_showReads ? d.Writes : d.Reads).ToDictionary(x => x.Date);
+        var (title, verb, noun, other) = _showReads ? ("Read per day", "read", "reads", "Written") : ("Written per day", "written", "writes", "Read");
         var body = new StackPanel { Spacing = 14 };
-        var reads = d.Reads.ToDictionary(x => x.Date);
         body.Children.Add(new TrendChart(
-            DailyBytes.Points(d.Writes), Format.BytesText, iso => Format.DayLong(Heatmap.Parse(iso)),
+            DailyBytes.Points(days), Format.BytesText, iso => Format.DayLong(Heatmap.Parse(iso)),
             Axes.ByteTick, iso => Format.DayShort(Heatmap.Parse(iso)), height: 280,
             details: p => Detail(Heatmap.Parse(p.Date))));
-        var measured = d.Writes.Where(x => x.State != DayState.Unknown).ToList();
+        var measured = days.Where(x => x.State != DayState.Unknown).ToList();
         var rst = d.Summary.Latest?.HealthSource == Core.Data.DriveReading.RstSource;
         if (measured.Count > 0)
         {
-            // A day holding several days' writes would be the busiest and lift
+            // A day holding several days' total would be the busiest and lift
             // the average: it is left out and named.
             var left = measured.Where(x => x.SpansDays).ToList();
             measured = [.. measured.Where(x => !x.SpansDays)];
-            var bytes = measured.Sum(x => (double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit);
+            var bytes = measured.Sum(x => DailyBytes.Bytes(x) ?? 0);
             var busiest = measured.MaxBy(x => x.Units ?? 0);
-            var unknown = d.Writes.Count(x => x.State == DayState.Unknown);
+            var unknown = days.Count(x => x.State == DayState.Unknown);
             body.Children.Add(Parts.Note((
                 (busiest is null ? "" : $"{Format.BytesText(bytes)} over {measured.Count} {(measured.Count == 1 ? "day" : "days")} with a reading, {Format.BytesText(bytes / measured.Count)} a day on average. " +
-                $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText((double)(busiest.Units ?? 0) * HealthLog.BytesPerDataUnit)}.") +
+                $"Busiest: {Format.DayLong(busiest.Date)}, {Format.BytesText(DailyBytes.Bytes(busiest) ?? 0)}.") +
                 (unknown > 0 ? $" {unknown} {(unknown == 1 ? "day has" : "days have")} no reading." : "") +
-                string.Concat(left.Select(x => $" {(busiest is null ? "" : "Left out: ")}{Format.DayLong(x.Date)}, {Format.BytesText((double)(x.Units ?? 0) * HealthLog.BytesPerDataUnit)} written over {x.DaysCovered} days and read at once.")) +
-                // A caveat the chart cannot show: this drive's days are its reads, not its calendar days.
-                (rst ? " Read once a day through Intel RST: each day holds the writes since the read before." : "")).TrimStart()));
+                string.Concat(left.Select(x => $" {(busiest is null ? "" : "Left out: ")}{Format.DayLong(x.Date)}, {Format.BytesText(DailyBytes.Bytes(x) ?? 0)} {verb} over {x.DaysCovered} days and counted at once.")) +
+                // A caveat the chart cannot show: this drive's days run from one look to the next, not by the calendar.
+                (rst ? $" Counted once a day through Intel RST: each day holds the {noun} since the count before." : "")).TrimStart()));
         }
-        return Ui.Panel("Written per day", null,
-            Range("Written per day range", [30, 90, 0], _writeDays, v => _writeDays = v), body);
+        // One name per option whatever is shown, so the keyboard finds its way back after a press.
+        var measure = OnyxSwitch.Of(
+            [("written", "Written", "\uE70F", "Show bytes written per day"), ("read", "Read", "\uE736", "Show bytes read per day")],
+            _showReads ? "read" : "written", key =>
+            {
+                _showReads = key == "read";
+                redraw();
+            });
+        return Ui.Panel(title, null,
+            OnyxSwitch.Aside(measure, Range("Per day range", [30, 90, 0], _writeDays, v => _writeDays = v)), body, rise);
 
         TooltipDetail? Detail(DateOnly date)
         {
-            var day = d.Writes.FirstOrDefault(x => x.Date == date);
+            var day = days.FirstOrDefault(x => x.Date == date);
             if (day is null) return null;
-            List<TooltipRow>? rows = reads.TryGetValue(date, out var read) && read.State == DayState.Known
-                ? [new("Read", Format.BytesText((read.Units ?? 0) * (double)HealthLog.BytesPerDataUnit))]
+            List<TooltipRow>? rows = others.TryGetValue(date, out var o) && o.State == DayState.Known
+                ? [new(other, Format.BytesText(DailyBytes.Bytes(o) ?? 0))]
                 : null;
             var note = day.State == DayState.Off ? "The drive was off all day"
-                : day.IncludesGap ? "Includes writes from the unrecorded stretch before it"
+                : day.IncludesGap ? $"Includes {noun} from the unrecorded stretch before it"
                 : null;
             return new TooltipDetail(rows, note);
         }

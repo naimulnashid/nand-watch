@@ -460,7 +460,7 @@ public sealed class MainWindow : Window
         zoomIn.Click += (_, _) => Zoom.In();
         var zoomOut = new MenuFlyoutItem { Text = "Zoom out", KeyboardAcceleratorTextOverride = "Ctrl+Minus", Icon = new FontIcon { Glyph = "\uE71F" } };
         zoomOut.Click += (_, _) => Zoom.Out();
-        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0" };
+        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0", Icon = new FontIcon { Glyph = "\uE71E" } };
         zoomReset.Click += (_, _) => Zoom.Reset();
         flyout.Opening += (_, _) => zoomReset.Text = $"Reset zoom ({Zoom.Label})";
         flyout.Items.Add(zoomIn);

@@ -313,23 +313,28 @@ function drawLife(d) {
 /** The last `n` days of a list; all of them for 0. */
 const range = (id) => Number($(id).value);
 
+/** What the per-day chart counts: 'bytes' (written, where it opens) or 'read'. One at a time, each on its own scale. */
+let measure = 'bytes';
+
 function drawWrites(d) {
-  const n = range('r-writes'), days = n ? d.days.slice(-n) : d.days;
+  const reads = measure === 'read', [title, verb, noun, other] = reads ? ['Read per day', 'read', 'reads', 'Written'] : ['Written per day', 'written', 'writes', 'Read'];
+  const n = range('r-writes'), days = n ? d.days.slice(-n) : d.days, own = (x) => (x.spans ? 0 : x[measure]);
+  $('writes-title').textContent = title;
   timeLine('v-writes', {
-    runs: [days.map((x) => ({ at: x.day, v: x.spans ? 0 : x.bytes, x }))], from: days[0].day, to: days.at(-1).day, max: Math.max(...days.map((x) => (x.spans ? 0 : x.bytes))), tick: byteTick,
-    totals: days.filter((x) => x.spans).map((x) => ({ at: x.day, label: overDays(x) })),
+    runs: [days.map((x) => ({ at: x.day, v: own(x), x }))], from: days[0].day, to: days.at(-1).day, max: Math.max(...days.map(own)), tick: byteTick,
+    totals: days.filter((x) => x.spans).map((x) => ({ at: x.day, label: overDays(x, measure) })),
     tip: ({ x }) => {
       if (x.state === 'unknown') return `<b>${dayLong(x.day)}</b>Not recorded`;
-      const note = x.state === 'off' ? 'The drive was off all day' : x.spans ? 'Includes writes from the unrecorded stretch before it' : '';
-      return tipHead(dayLong(x.day), bytes(x.bytes) + (x.spans ? ` over ${x.covers} days` : '')) + (x.state === 'known' ? `<div class="row">Read<span>${bytes(x.read)}</span></div>` : '') + (note ? `<small>${note}</small>` : '');
+      const note = x.state === 'off' ? 'The drive was off all day' : x.spans ? `Includes ${noun} from the unrecorded stretch before it` : '';
+      return tipHead(dayLong(x.day), x.spans ? overDays(x, measure) : bytes(x[measure])) + (x.state === 'known' ? `<div class="row">${other}<span>${bytes(x[reads ? 'bytes' : 'read'])}</span></div>` : '') + (note ? `<small>${note}</small>` : '');
     },
-    label: `${d.name}: bytes written per day over ${days.length} days`,
+    label: `${d.name}: bytes ${verb} per day over ${days.length} days`,
   });
-  const single = days.filter((x) => x.state !== 'unknown' && !x.spans), total = single.reduce((s, x) => s + x.bytes, 0);
-  const busiest = single.reduce((a, b) => (b.bytes > a.bytes ? b : a)), unknown = days.filter((x) => x.state === 'unknown').length;
-  $('writes-note').textContent = `${bytes(total)} over ${single.length} days with a reading, ${bytes(total / single.length)} a day on average. Busiest: ${dayLong(busiest.day)}, ${bytes(busiest.bytes)}.`
+  const single = days.filter((x) => x.state !== 'unknown' && !x.spans), total = single.reduce((s, x) => s + x[measure], 0);
+  const busiest = single.reduce((a, b) => (b[measure] > a[measure] ? b : a)), unknown = days.filter((x) => x.state === 'unknown').length;
+  $('writes-note').textContent = `${bytes(total)} over ${single.length} days with a reading, ${bytes(total / single.length)} a day on average. Busiest: ${dayLong(busiest.day)}, ${bytes(busiest[measure])}.`
     + (unknown ? ` ${unknown} days have no reading.` : '')
-    + days.filter((x) => x.spans).map((x) => ` Left out: ${dayLong(x.day)}, ${bytes(x.bytes)} written over ${x.covers} days and read at once.`).join('');
+    + days.filter((x) => x.spans).map((x) => ` Left out: ${dayLong(x.day)}, ${bytes(x[measure])} ${verb} over ${x.covers} days and counted at once.`).join('');
 }
 
 function drawTemp(d) {
@@ -358,7 +363,7 @@ function drawFree(d) {
 }
 
 /** "375 GB over 4 days" (View/DailyBytes.cs). */
-const overDays = (x) => `${bytes(x.bytes)} over ${x.covers} days`;
+const overDays = (x, key = 'bytes') => `${bytes(x[key])} over ${x.covers} days`;
 
 function drawHeat(d) {
   // Fifths of the busiest day that is one day; a zero has a step of its own (View/Heatmap.cs).
@@ -392,7 +397,7 @@ function drawHeat(d) {
     html += `<div class="hm-head"><b>${label}</b><span>${bytes(inside.reduce((s, x) => s + (x.spans ? 0 : x.bytes), 0))}</span></div><div class="hm" role="img" aria-label="Bytes written a day, ${label}">${cells}</div>`;
   }
   const own = d.days.filter((x) => !x.spans), active = own.filter((x) => x.bytes > 0).length;
-  $('v-heat').innerHTML = `${html}<div class="hm-foot"><span>${bytes(own.reduce((s, x) => s + x.bytes, 0))} written across ${active} active days since ${iso(first)}${d.days.filter((x) => x.spans).map((x) => `, and ${overDays(x)} read at once`).join('')}</span>
+  $('v-heat').innerHTML = `${html}<div class="hm-foot"><span>${bytes(own.reduce((s, x) => s + x.bytes, 0))} written across ${active} active days since ${iso(first)}${d.days.filter((x) => x.spans).map((x) => `, and ${overDays(x)} counted at once`).join('')}</span>
     <span class="hm-scale">Less ${[0, 1, 2, 3, 4, 5].map((i) => `<i style="background:var(--hm-${i})"></i>`).join('')} More</span></div>`;
 }
 
@@ -568,6 +573,7 @@ function radios(id, pick) {
     });
   });
 }
+radios('measure-seg', (b) => { measure = b.dataset.measure; drawWrites(drive); });
 radios('alert-seg', (b) => drawToast(b.dataset.alert));
 for (const [id, draw] of [['r-writes', drawWrites], ['r-temp', drawTemp], ['r-free', drawFree]]) $(id).addEventListener('change', () => draw(drive));
 

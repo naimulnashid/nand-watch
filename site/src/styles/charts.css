@@ -118,9 +118,19 @@ tbody tr:hover { --text-faint: var(--text-dim); }
 .fade { animation: fade 600ms ease-out both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
+/* Two measures of one chart, one at a time: Onyx's joined switch (reference/winui/Switch.cs). */
+.viz-tools { display: flex; align-items: center; gap: 14px; flex: none; }
+.switch { display: inline-flex; align-items: center; padding: 1px; border: 1px solid var(--border-strong); border-radius: 999px; }
+.switch button { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: 500 var(--fs-caption) var(--font-sans); cursor: pointer; }
+.switch button + button { position: relative; }
+.switch button + button::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 18px; margin-top: -9px; background: var(--border); }
+.switch svg { width: 14px; height: 14px; }
+.switch button:hover { color: var(--text); }
+.switch button[aria-checked='true'] { color: var(--accent-bright); font-weight: 600; cursor: default; }
+
 /* A chart's own range, as in the app. */
-.viz-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 6px 0 16px; }
-.viz-bar p { color: var(--text-dim); font-size: var(--fs-body); margin: 0; }
+.viz-bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 6px 0 16px; }
+.viz-bar p { flex: 1 1 300px; color: var(--text-dim); font-size: var(--fs-body); margin: 0; }
 .range { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px 5px 13px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--text-dim); font-size: var(--fs-caption); }
 .range svg { width: 14px; height: 14px; }
 .range:hover { color: var(--text); background: var(--surface-inset); }

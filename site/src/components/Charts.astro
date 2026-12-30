@@ -19,7 +19,7 @@ const alerts = [
   <div class="container">
     <div class="section-head">
       <h2 id="charts-title">Every page of the app, live.</h2>
-      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort or change a range. Every number is invented.</p>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort, change a range or switch to reads. Every number is invented.</p>
     </div>
 
     <div class="gallery" id="gallery">
@@ -40,12 +40,18 @@ const alerts = [
       </article>
 
       <article class="viz">
-        <header><h3>Written per day</h3><span class="where">Drive</span></header>
+        <header><h3 id="writes-title">Written per day</h3><span class="where">Drive</span></header>
         <div class="viz-bar">
           <p>A day the drive was off is a true zero. A day with no reading sits there too, and its tooltip says "Not recorded".</p>
-          <label class="range"><span class="visually-hidden">Written per day range</span>
+          <div class="viz-tools">
+            <div class="switch" id="measure-seg" role="radiogroup" aria-label="What the chart counts">
+              <button type="button" role="radio" aria-checked="true" data-measure="bytes"><Icon name="pencil" />Written</button>
+              <button type="button" role="radio" aria-checked="false" data-measure="read"><Icon name="bookOpen" />Read</button>
+            </div>
+          <label class="range"><span class="visually-hidden">Per day range</span>
             <select id="r-writes"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0" selected>All</option></select><Icon name="chevronDown" class="chevron" />
           </label>
+          </div>
         </div>
         <div class="chart" id="v-writes"></div>
         <p class="note" id="writes-note"></p>
