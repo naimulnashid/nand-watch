@@ -42,6 +42,9 @@ public sealed class AppState : IDisposable
         catch (IOException) { return Path.Combine(AppPaths.DefaultLiveDir(dataDir), "nand-watch.db"); }
     }
 
+    /// <summary>The history has been read once: until then, no data is not "no readings", only not known yet.</summary>
+    public bool Loaded { get; private set; }
+
     /// <summary>The history has at least one reading.</summary>
     public bool HasData { get; private set; }
 
@@ -70,6 +73,7 @@ public sealed class AppState : IDisposable
             using var conn = HealthDb.OpenRead(path);
             return (HealthDb.CountReadings(conn) > 0, HealthQueries.Summary(conn).LastOk, HealthQueries.LastReading(conn), on, Signature(conn));
         });
+        Loaded = true;
         HasData = hasData;
         LastOk = lastOk;
         LastReading = lastReading;

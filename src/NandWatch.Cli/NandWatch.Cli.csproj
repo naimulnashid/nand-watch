@@ -3,10 +3,23 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RootNamespace>NandWatch.Cli</RootNamespace>
-    <AssemblyName>nandwatch</AssemblyName>
+    <!-- Not "nandwatch": it is installed in the app's folder, to share its
+         .NET, and Windows ignores case, so its files would replace NandWatch's. -->
+    <AssemblyName>NandWatchCli</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\NandWatch.Windows\NandWatch.Windows.csproj" />
   </ItemGroup>
+
+  <!-- The command people type, cli\nandwatch.exe: a launcher that runs
+       ..\NandWatchCli.dll on the .NET beside it. Its own .NET made this folder
+       106 MB (until 0.8.4). -->
+  <Target Name="PublishCommand" AfterTargets="Publish" DependsOnTargets="_GetAppHostPaths" Condition="'$(SelfContained)' == 'true' And $(RuntimeIdentifier.StartsWith('win'))">
+    <MakeDir Directories="$(PublishDir)cli" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PublishDir)cli\nandwatch.exe" AppBinaryName="..\NandWatchCli.dll" IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="false" />
+    <Delete Files="$(PublishDir)NandWatchCli.exe" />
+  </Target>
+
+  <Import Project="..\Publish.targets" />
 </Project>

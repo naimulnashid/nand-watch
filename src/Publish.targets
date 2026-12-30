@@ -1,0 +1,41 @@
+<Project>
+  <!-- What the published builds that share the installed folder have in common:
+       the app, the collector and the command line, each of which imports this.
+       They must agree, because each is published over the last. Not the RST
+       reader, which stands alone under Program Files. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">
+    <!-- Compiled ahead of time: the window showed in 0.82 s instead of 0.96
+         (medians of seven launches, 2026-12-30). Applies to publish only. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The whole Windows API projection, of which this uses a sliver:
+         compiled, it adds some 30 MB. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
+  <!-- Parts of .NET that nothing here loads: Visual Basic, the WinForms
+       designer, and what only a debugger or a crash dump reads. Dropped from
+       the lists the publish and the .deps.json are both made from: a file
+       deleted afterwards but still listed there stops the app starting. -->
+  <Target Name="DropUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <_UnusedRuntimeFile Include="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(System\.Windows\.Forms\.Design(\.Editors)?|Microsoft\.VisualBasic(\.Core|\.Forms)?|Microsoft\.DiaSymReader\.Native\.amd64|createdump|mscordbi|mscordaccore.*)$'))" />
+      <RuntimePackAsset Remove="@(_UnusedRuntimeFile)" />
+      <ReferenceCopyLocalPaths Remove="@(_UnusedRuntimeFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The libraries' symbols come along with each of the three. -->
+  <Target Name="DropSymbolsFromPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishedSymbols Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedSymbols)" />
+  </Target>
+</Project>

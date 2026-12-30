@@ -12,4 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="..\NandWatch.Windows\NandWatch.Windows.csproj" />
   </ItemGroup>
+
+  <Import Project="..\Publish.targets" />
 </Project>

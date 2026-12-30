@@ -4,15 +4,16 @@
   task. No administrator approval at any step.
 
 .DESCRIPTION
-  0. In a release zip the builds are already made: app\ (the app and the
-     collector), cli\ and rst\ lie beside this script, and step 1 copies
-     them instead of publishing. Anywhere else this is a clone, and it builds.
-  1. Publishes self-contained Release builds of NandWatch.exe (the app) and
-     NandWatchCollector.exe (what the task runs) into
-     %LOCALAPPDATA%\Programs\NAND Watch, and nandwatch.exe (the command line)
-     into its cli\ subfolder. The command line cannot share the app's folder:
-     Windows file names ignore case, so its nandwatch.exe, .dll, .deps.json
-     and .runtimeconfig.json would replace the app's NandWatch ones. A running
+  0. In a release zip the builds are already made: app\ (the app, the
+     collector and the command line) and rst\ lie beside this script, and
+     step 1 copies them instead of publishing. Anywhere else this is a clone,
+     and it builds.
+  1. Publishes self-contained Release builds of NandWatch.exe (the app),
+     NandWatchCollector.exe (what the task runs) and NandWatchCli.dll (the
+     command line) into %LOCALAPPDATA%\Programs\NAND Watch, where they share
+     one .NET. The command itself is cli\nandwatch.exe, in a folder of its own
+     because Windows file names ignore case: beside the app it would replace
+     NandWatch.exe. A running
      app is closed and a collection in flight is waited for, both found by the
      path they run from, never by name. If the update fails, the version
      installed before stays, and the app is started again if it was running.
@@ -84,35 +85,26 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 
 # ---- 1. Publish and copy ------------------------------------------------------
 # A release zip (scripts\Package-Release.ps1) is this script and its helpers
-# beside app\, cli\ and rst\, the published builds. Anywhere else this is a
-# clone, and it builds.
+# beside app\ and rst\, the published builds. Anywhere else this is a clone,
+# and it builds.
 $packaged = Test-Path (Join-Path $PSScriptRoot 'app\NandWatch.exe')
 if ($packaged) {
   $staging = Join-Path $PSScriptRoot 'app'
-  $cliStaging = Join-Path $PSScriptRoot 'cli'
   Write-Host "Installing the build in $staging"
 } else {
   $staging = Join-Path $root 'publish\NandWatch'
-  $cliStaging = Join-Path $root 'publish\NandWatchCli'
-  foreach ($dir in $staging, $cliStaging) { if (Test-Path $dir) { Remove-Item $dir -Recurse -Force } }
+  if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
   Write-Host 'Publishing Release builds...'
-  # The app and the collector share a folder; the command line gets its own
-  # (see the description above).
-  $publishes = @(
-    @('src\NandWatch.App\NandWatch.App.csproj', $staging),
-    @('src\NandWatch.Collector\NandWatch.Collector.csproj', $staging),
-    @('src\NandWatch.Cli\NandWatch.Cli.csproj', $cliStaging)
-  )
-  foreach ($publish in $publishes) {
-    Invoke-Native 'dotnet' @('publish', (Join-Path $root $publish[0]), '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', $publish[1], '--nologo', '-v', 'q')
+  foreach ($project in 'App', 'Collector', 'Cli') {
+    Invoke-Native 'dotnet' @('publish', (Join-Path $root "src\NandWatch.$project\NandWatch.$project.csproj"), '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', $staging, '--nologo', '-v', 'q')
   }
 }
-foreach ($file in (Join-Path $staging 'NandWatch.exe'), (Join-Path $staging 'NandWatchCollector.exe'), (Join-Path $cliStaging 'nandwatch.exe')) {
-  if (-not (Test-Path $file)) { throw "The publish produced no $file." }
+foreach ($file in 'NandWatch.exe', 'NandWatchCollector.exe', 'NandWatchCli.dll', 'cli\nandwatch.exe') {
+  if (-not (Test-Path (Join-Path $staging $file))) { throw "The publish produced no $file." }
 }
 # NandWatch.dll must be the app's own assembly. Compared with case: the
-# command line's is 'nandwatch', and once it overwrote the app's files here,
-# so the Start menu entry ran the command line.
+# command line's was once 'nandwatch' and overwrote the app's files here, so
+# the Start menu entry ran the command line.
 $appAssembly = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $staging 'NandWatch.dll')).Name
 if ($appAssembly -cne 'NandWatch' -or -not (Test-Path (Join-Path $staging 'Microsoft.WinUI.dll'))) {
   throw "The published NandWatch.exe is not the app (its assembly is '$appAssembly'). Something else was published over it."
@@ -145,9 +137,6 @@ function Stop-Installed {
 Install-Folder -Folder $target -Fill {
   param($into)
   Copy-Item (Join-Path $staging '*') $into -Recurse -Force
-  $intoCli = Join-Path $into 'cli'
-  New-Item -ItemType Directory -Force $intoCli | Out-Null
-  Copy-Item (Join-Path $cliStaging '*') $intoCli -Recurse -Force
   foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
   # Explorer marks every file it extracts from a downloaded zip as downloaded,
   # and SmartScreen then stops the app at each launch. Running this script is

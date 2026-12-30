@@ -1,12 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NandWatch.Core;
+using NandWatch.Core.View;
 
 namespace NandWatch.App.State;
 
 /// <summary>
 /// The app's own preferences, in the local folder: cheap to lose, so they do
-/// not belong with the history on the data drive. An unreadable file means
-/// the defaults.
+/// not belong with the history on the data drive. A file that cannot be read
+/// means the defaults for now, and is never saved over with them.
 /// </summary>
 public sealed class UiSettings
 {
@@ -33,16 +35,25 @@ public sealed class UiSettings
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>These are defaults standing in for a file that could not be read: saving them would lose what it holds.</summary>
+    [JsonIgnore]
+    public bool StandIn { get; private init; }
+
     public static UiSettings Load()
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings();
+            return SettingsFile.Read(FilePath) is { } text ? JsonSerializer.Deserialize<UiSettings>(text) ?? new UiSettings() : new UiSettings();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (IOException)
         {
+            return new UiSettings { StandIn = true };
         }
-        return new UiSettings();
+        catch (JsonException)
+        {
+            // Damaged: nothing in it to keep.
+            return new UiSettings();
+        }
     }
 
     /// <summary>The notification toggle's words, in the tray menu and in the window's Settings.</summary>
@@ -57,26 +68,18 @@ public sealed class UiSettings
     {
         var current = Load();
         edit(current);
-        current.Save(keepStallMark: false);
+        current.Save();
         return current;
     }
 
-    /// <param name="keepStallMark">
-    /// The file has two writers, the window and the tray, and either may have
-    /// announced a stall since this copy was loaded: a save takes
-    /// <see cref="NotifiedStallSince"/> from the file, or it would write back
-    /// the old mark and the stall would be announced again. Only
-    /// <see cref="Stall.Check"/> writes the mark itself.
-    /// </param>
-    public void Save(bool keepStallMark = true)
+    private void Save()
     {
+        if (StandIn) return;
         try
         {
-            if (keepStallMark) NotifiedStallSince = Load().NotifiedStallSince;
-            Directory.CreateDirectory(AppPaths.LocalDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Options));
+            SettingsFile.Write(FilePath, JsonSerializer.Serialize(this, Options));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException)
         {
             // A preference that did not stick is not worth an error.
         }

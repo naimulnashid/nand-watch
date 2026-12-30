@@ -18,9 +18,8 @@ public static class Stall
     {
         if (lastOk is not { } last || DateTimeOffset.UtcNow - last < TimeSpan.FromHours(6)) return;
         var settings = UiSettings.Load();
-        if (!settings.Notify || settings.NotifiedStallSince == last) return;
-        settings.NotifiedStallSince = last;
-        settings.Save(keepStallMark: false);
+        if (settings.StandIn || !settings.Notify || settings.NotifiedStallSince == last) return;
+        UiSettings.Change(s => s.NotifiedStallSince = last);
         NandWatch.Windows.Notify.Toasts.Show($"NAND Watch has not read the drives for {(int)(DateTimeOffset.UtcNow - last).TotalHours} hours",
             "The hourly task may have stopped. Open Sync Status to see why.");
     }

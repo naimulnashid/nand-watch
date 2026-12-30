@@ -206,9 +206,18 @@ public sealed class MainWindow : Window
     /// </summary>
     public async Task ReadOnOpenAsync()
     {
-        await _state.ReloadAsync();
-        if (_state.DataDir is not null && Environment.GetEnvironmentVariable("NANDWATCH_DEBUG_VIEW") is not { Length: > 0 })
-            await _state.CollectAsync("app", backup: false);
+        try
+        {
+            await _state.ReloadAsync();
+            if (_state.DataDir is not null && Environment.GetEnvironmentVariable("NANDWATCH_DEBUG_VIEW") is not { Length: > 0 })
+                await _state.CollectAsync("app", backup: false);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            // Without a first read no page is coming: say why instead of
+            // leaving the skeleton up. The next change to the history tries again.
+            if (!_state.Loaded) _pageHost.Content = RenderError(ex);
+        }
         // Again here: on a first run the live folder exists only after this read.
         _state.Watch(DispatcherQueue);
     }
@@ -523,6 +532,9 @@ public sealed class MainWindow : Window
         Rebuild(keepScroll: same);
     }
 
+    /// <summary>The skeleton of the page about to be built is already showing.</summary>
+    private bool _skeletonUp;
+
     private IPage Create(Route route) => route.Kind switch
     {
         PageKind.Sync => new SyncPage(_ctx),
@@ -552,6 +564,15 @@ public sealed class MainWindow : Window
             });
             return;
         }
+        var skeletonUp = _skeletonUp;
+        _skeletonUp = false;
+        if (!_state.Loaded)
+        {
+            // The history is still being read, and its Changed builds the page.
+            _pageHost.Content = SkeletonFor(_route);
+            _skeletonUp = true;
+            return;
+        }
         if (!_state.HasData)
         {
             _pageHost.Content = Shell.NoData(_ctx);
@@ -570,7 +591,7 @@ public sealed class MainWindow : Window
             ApplyDebugView();
             return;
         }
-        if (fresh || _pageHost.Content is null) _pageHost.Content = SkeletonFor(_route);
+        if ((fresh && !skeletonUp) || _pageHost.Content is null) _pageHost.Content = SkeletonFor(_route);
         try
         {
             await Task.Run(page.Load);

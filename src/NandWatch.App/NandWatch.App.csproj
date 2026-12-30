@@ -56,16 +56,10 @@
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Release output: English UI resources only, and no debug symbols. -->
+  <!-- Release output: English UI resources only. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <DebugType>none</DebugType>
   </PropertyGroup>
 
-  <Target Name="DropSymbolsFromPublish" AfterTargets="Publish">
-    <ItemGroup>
-      <_PublishedSymbols Include="$(PublishDir)**\*.pdb" />
-    </ItemGroup>
-    <Delete Files="@(_PublishedSymbols)" />
-  </Target>
+  <Import Project="..\Publish.targets" />
 </Project>

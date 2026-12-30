@@ -8,8 +8,8 @@
   artifacts\NAND Watch\ (gitignored), laid out as Install.ps1 expects a
   release zip to be:
 
-    app\                     NandWatch.exe (the app) and NandWatchCollector.exe
-    cli\                     nandwatch.exe, the command line
+    app\                     NandWatch.exe (the app), NandWatchCollector.exe
+                             and the command line, cli\nandwatch.exe
     rst\                     NandWatchRstReader.exe, the optional Intel RST
                              reader (installed only with -RstReader)
     Install.ps1, InstallSwap.ps1, Uninstall.ps1, Register-Tasks.ps1,
@@ -55,7 +55,7 @@ $app = Join-Path $staging 'app'
 $publishes = @(
   @('src\NandWatch.App\NandWatch.App.csproj', $app, $true),
   @('src\NandWatch.Collector\NandWatch.Collector.csproj', $app, $true),
-  @('src\NandWatch.Cli\NandWatch.Cli.csproj', (Join-Path $staging 'cli'), $true),
+  @('src\NandWatch.Cli\NandWatch.Cli.csproj', $app, $true),
   # Its project already makes it one self-contained file.
   @('src\NandWatch.RstReader\NandWatch.RstReader.csproj', (Join-Path $staging 'rst'), $false)
 )
@@ -66,10 +66,10 @@ foreach ($publish in $publishes) {
   Invoke-Native 'dotnet' $arguments
 }
 
-foreach ($file in 'app\NandWatch.exe', 'app\NandWatchCollector.exe', 'cli\nandwatch.exe', 'rst\NandWatchRstReader.exe') {
+foreach ($file in 'app\NandWatch.exe', 'app\NandWatchCollector.exe', 'app\NandWatchCli.dll', 'app\cli\nandwatch.exe', 'rst\NandWatchRstReader.exe') {
   if (-not (Test-Path (Join-Path $staging $file))) { throw "The publish produced no $file." }
 }
-# Compared with case: the command line's assembly is 'nandwatch' (see Install.ps1).
+# Compared with case: the command line's was once 'nandwatch' (see Install.ps1).
 $appAssembly = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $app 'NandWatch.dll')).Name
 if ($appAssembly -cne 'NandWatch') { throw "app\NandWatch.dll is not the app's (its assembly is '$appAssembly')." }
 if (-not (Test-Path (Join-Path $app 'NandWatch.pri'))) {
