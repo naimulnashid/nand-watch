@@ -48,8 +48,8 @@ public static class Parts
         var h1 = Whole(Ui.Text(title, TextStyle.H1, 600, spacing: -0.02), tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var line = Whole(Ui.Text(sub ?? "", TextStyle.Small, 400, OnyxTheme.TextDimBrush), null);
-        // On the name's baseline rather than its middle.
-        line.Margin = new Thickness(4, 13, 0, 0);
+        // Beside a badge it is centred with it; beside the name alone, on the name's baseline.
+        line.Margin = new Thickness(badge is null ? 4 : 0, badge is null ? 13 : 0, 0, 0);
         Add(back, GridLength.Auto);
         Add(mark, GridLength.Auto);
         Add(h1, GridLength.Auto);
