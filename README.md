@@ -20,21 +20,21 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 [project site](https://nand-watch-site.vercel.app/) draws every page live, on an invented history too.
 
 <details open>
-<summary><b>Overview</b>: each drive's life used, health and pace; free space as rings</summary>
+<summary><b>All drives</b>: each one's life used, pace, temperature and writes per day; free space as rings</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The Overview on invented data: two drives, each with cards for life used by writes, the drive's own wear estimate, spare blocks, pace with the year its rating is reached, temperature, power-on time, unsafe shutdowns and media errors, then free space with one ring per volume.">
+  <img src="docs/screenshots/overview.webp" alt="The Overview with all drives chosen in the sidebar, on invented data: two drives, each with cards for life used by writes, the drive's own wear estimate, pace with the years its rating is met, and temperature, over a line of data written per day; then free space with one ring per volume.">
 </picture>
 
 </details>
 
 <details>
-<summary><b>A drive's charts</b>: life against the rating with the pace drawn ahead, written per day, temperature, free space, and a calendar of writes</summary>
+<summary><b>One drive</b>, chosen in the sidebar: life against the rating with the pace drawn ahead, written per day, temperature, free space, and a calendar of writes</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/drive-light.webp">
-  <img src="docs/screenshots/drive.webp" alt="One invented drive's page: cards for life used, pace, temperature and free space, a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
+  <img src="docs/screenshots/drive.webp" alt="The Overview with one invented drive chosen: cards for life used, the drive's own estimate, pace and temperature, a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
 </picture>
 
 </details>
@@ -89,7 +89,8 @@ when the app changes. Each shows in the theme your GitHub is set to. The
   rated endurance (TBW), and the drive's own wear estimate. Never blended.
 - **A projected end date** as a range, from the last 30 and 90 days of use,
   once there are two weeks of history.
-- **A page of charts per drive**: data written against its rating with the
+- **Choose a drive in the sidebar** and every page follows it. Its Overview is its
+  charts: data written against its rating with the
   pace drawn ahead to where it reaches it; written or read per day, where a day the
   PC was off is a true zero and a day nothing was recorded says "Not
   recorded"; temperature against the drive's warning; free space; and a
@@ -197,8 +198,8 @@ requests.
 ## Usage
 
 Open **NAND Watch** from the Start menu. It reads the drives when it opens;
-**Sync now** reads them again, in full, and writes the backup. **Charts and history**
-on a drive's panel opens its page of charts. The settings menu (the gear) has
+**Sync now** reads them again, in full, and writes the backup. The sidebar chooses
+one drive or all of them (Alt+1 to Alt+9), and a figure leads to its chart. The settings menu (the gear) has
 the theme, zoom, notifications, the optional tray and start at login, and
 the data and log folders. The tray icon, when it is on, is a small process of
 its own; the window is another, which ends when it closes and gives its

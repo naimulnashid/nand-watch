@@ -116,6 +116,23 @@ public static class Parts
         return card;
     }
 
+    /// <summary>A card that leads somewhere, by a click or by Enter: a figure to the chart behind it.</summary>
+    public static T Linked<T>(T card, string to, Action open) where T : FrameworkElement
+    {
+        OnyxCursor.Hand(card);
+        card.IsTabStop = true;
+        card.UseSystemFocusVisuals = true;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, to);
+        card.Tapped += (_, _) => open();
+        card.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (global::Windows.System.VirtualKey.Enter or global::Windows.System.VirtualKey.Space)) return;
+            e.Handled = true;
+            open();
+        };
+        return card;
+    }
+
     /// <summary>
     /// The right-aligned callout in a card head: "HEAVIEST DAY  Jul 6" over the
     /// figure in the accent. Every chart card names its headline figure.

@@ -26,7 +26,8 @@ public sealed record DriveDetail(
 /// <summary>
 /// One drive over time: how far through its rating it is and when it gets
 /// there, what it writes a day, its temperature and its free space. Each
-/// chart has its own range, kept while the page is open.
+/// chart has its own range, kept while the page is open. It is the Overview
+/// with a drive chosen in the sidebar.
 /// </summary>
 public sealed class DrivePage(PageContext ctx, long driveId) : IPage
 {
@@ -39,7 +40,23 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private DateTimeOffset? _first;
 
-    public Route Back { get; } = new(PageKind.Overview);
+    /// <summary>The page's parts a figure can lead to (<see cref="Section"/>).</summary>
+    public const string Life = "life", PerDay = "per-day", Temperature = "temperature", FreeSpace = "free-space", Condition = "condition";
+
+    private readonly Dictionary<string, FrameworkElement> _parts = [];
+    private bool _rstInstalled;
+
+    public FrameworkElement? Section(string name) => _parts.GetValueOrDefault(name);
+
+    private T Part<T>(string name, T element) where T : FrameworkElement
+    {
+        _parts[name] = element;
+        return element;
+    }
+
+    /// <summary>A figure's card, which scrolls to the chart of it below.</summary>
+    private Border To(Border card, string part, string what) => Parts.Linked(card, what, () => _parts.GetValueOrDefault(part)?.StartBringIntoView(
+        new BringIntoViewOptions { AnimationDesired = OnyxMotion.Enabled, VerticalAlignmentRatio = 0, VerticalOffset = -20 }));
 
     public void Load()
     {
@@ -63,6 +80,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var from = _writeDays == 0 || first > today.AddDays(1 - _writeDays) ? first : today.AddDays(1 - _writeDays);
         var since = (int days) => days == 0 ? DateTimeOffset.MinValue : _now.AddDays(-days);
         _first = HealthQueries.FirstReading(conn, drive.Id);
+        _rstInstalled = CollectorTask.Query(CollectorTask.RstReaderName) is { Exists: true };
 
         _d = new DriveDetail(
             summary,
@@ -90,8 +108,6 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var d = _d!;
         var s = d.Summary;
         var page = new StackPanel();
-        var back = Ui.Link("← Overview", () => ctx.Navigate(Back));
-        back.Margin = new Thickness(0, 0, 0, 10);
         var letters = string.Join(" ", s.Volumes.Select(v => v.Letter));
         var model = s.Drive.Title == s.Drive.Model.Trim() ? "" : s.Drive.Model.Trim();
         var sub = string.Join(" · ", new[] { letters, model, $"firmware {s.Drive.Firmware}" }.Where(x => x.Length > 0));
@@ -99,7 +115,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var head = new Grid { ColumnSpacing = 16 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(Parts.PageHead(s.Drive.Title, sub, before: back, after: status));
+        head.Children.Add(Parts.PageHead(s.Drive.Title, sub, after: status));
         var edit = Ui.Button(LineIcon.Of(LineIcon.Pencil, OnyxTheme.TextBrush, 18), padding: new Thickness(10));
         edit.VerticalAlignment = VerticalAlignment.Bottom;
         edit.Margin = new Thickness(0, 0, 0, 35); // the head's own, so the two end on one line
@@ -113,23 +129,29 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         head.Children.Add(edit);
         page.Children.Add(head);
 
+        if (DriveCards.Trouble(s.Latest) is { } trouble) page.Children.Add(trouble);
+        Border Temp(int delay) => To(DriveCards.Temperature(s.Latest, delay), Temperature, "Temperature chart");
+        Border Space(int delay) => To(DriveCards.FreeSpace(s.Volumes, delay), FreeSpace, "Free space chart");
         var cards = s.Latest is { HasHealth: true } && s.Life is { } estimate
-            ? Parts.Grid(220, DriveCards.Life(estimate, 0), DriveCards.Pace(estimate, s.HistoryDays, 40), DriveCards.Temperature(s.Latest, 80), DriveCards.FreeSpace(s.Volumes, 120))
-            : Parts.Grid(220, DriveCards.Temperature(s.Latest, 0), DriveCards.FreeSpace(s.Volumes, 40));
+            ? Parts.Grid(250, To(DriveCards.Life(estimate, 0), Life, "Life chart"), To(DriveCards.Estimate(s.Latest, 40), Life, "Life chart"), To(DriveCards.Pace(estimate, s.HistoryDays, 80), Life, "Life chart"), Temp(120))
+            : Parts.Grid(250, Temp(0), Space(40), DriveCards.ErrorLog(s.ErrorLog, _now, 80));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);
 
         if (s.Latest is { HasHealth: true } && s.Life is { } life)
         {
-            page.Children.Add(LifePanel(d, life));
-            page.Children.Add(OnyxRedrawable.Of((redraw, rise) => PerDayPanel(d, redraw, rise)));
+            page.Children.Add(Part(Life, LifePanel(d, life)));
+            page.Children.Add(Part(PerDay, OnyxRedrawable.Of((redraw, rise) => PerDayPanel(d, redraw, rise))));
         }
-        else
-            page.Children.Add(Ui.Panel("Writes and wear", null, null, Parts.Note(s.HealthRefused is not null
-                ? "This drive's health log is not readable through Intel RST from a standard account, so there is no history of its writes or wear yet. Its temperature and free space are below."
-                : "No health log has been read from this drive yet, so there is no history of its writes or wear.")));
-        page.Children.Add(TemperaturePanel(d));
-        page.Children.Add(FreeSpacePanel(d));
+        else page.Children.Add(Ui.Panel("Writes and wear", null, null, Parts.Note(DriveCards.NoHealth(s.HealthRefused, _rstInstalled))));
+        page.Children.Add(Part(Temperature, TemperaturePanel(d)));
+        page.Children.Add(Part(FreeSpace, FreeSpacePanel(d)));
+        if (s.Latest is { HasHealth: true } latest)
+        {
+            var condition = Parts.Grid(250, [.. DriveCards.Condition(latest, 0)]);
+            condition.Margin = new Thickness(0, 0, 0, 18.4);
+            page.Children.Add(Part(Condition, condition));
+        }
         if (d.AllWrites.Count > 0) page.Children.Add(ActivityPanel(d.AllWrites, d.AllReads));
         return page;
     }
@@ -144,7 +166,6 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /// </summary>
     private static Border ActivityPanel(IReadOnlyList<DayWrites> days, IReadOnlyList<DayWrites> reads)
     {
-        var from = days[0].Date;
         var today = days[^1].Date;
         var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
         var key = new HeatmapKey(blocks, DailyBytes.Peak(days), v => Format.BytesText(v));
@@ -169,7 +190,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         }
         var active = blocks.Sum(b => b.ActiveDays);
         body.Children.Add(HeatmapView.Legend(key,
-            $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")} since {Format.Date(from)}" +
+            $"{Format.BytesText(blocks.Sum(b => b.Total))} written across {active} active {(active == 1 ? "day" : "days")}" +
             string.Concat(totals.Values.Select(t => $", and {t} counted at once"))));
         return Ui.Panel("Activity", null, null, body);
 

@@ -478,19 +478,21 @@ public sealed class RankChart : ChartSurface
     private readonly (string First, string Second)? _splitLabels;
     private readonly string _whole;
     private readonly Action<RankBar>? _open;
+    private readonly Func<RankBar, TooltipDetail?>? _details;
     private readonly List<(double Y, double H)> _bands = [];
     private Rectangle? _wash;
     private int _hovered = -1;
 
+    /// <param name="details">More about a bar for its tooltip, such as the measure the chart is not showing. Optional.</param>
     public RankChart(
         IEnumerable<RankBar> bars, Func<double, string> format, Func<double, string>? formatTick = null,
         double labelWidth = 140, (string First, string Second)? splitLabels = null, string whole = "the total",
-        Action<RankBar>? open = null, bool animate = true)
-        : this(Charts.Rank(bars, b => b.Value), format, formatTick, labelWidth, splitLabels, whole, open, animate) { }
+        Action<RankBar>? open = null, bool animate = true, Func<RankBar, TooltipDetail?>? details = null)
+        : this(Charts.Rank(bars, b => b.Value), format, formatTick, labelWidth, splitLabels, whole, open, animate, details) { }
 
     private RankChart(
         List<RankBar> ranked, Func<double, string> format, Func<double, string>? formatTick, double labelWidth,
-        (string First, string Second)? splitLabels, string whole, Action<RankBar>? open, bool animate)
+        (string First, string Second)? splitLabels, string whole, Action<RankBar>? open, bool animate, Func<RankBar, TooltipDetail?>? details)
         : base(Charts.RankChartHeight(ranked.Count), animate)
     {
         _bars = ranked;
@@ -500,6 +502,7 @@ public sealed class RankChart : ChartSurface
         _splitLabels = splitLabels;
         _whole = whole;
         _open = open;
+        _details = details;
         _total = ranked.Sum(b => b.Value);
         Plot.Tapped += (_, e) =>
         {
@@ -597,8 +600,9 @@ public sealed class RankChart : ChartSurface
                 new(labels.Second, _format(split.Second), Charts.FormatShare(Charts.ShareOf(split.Second, bar.Value)), OnyxTheme.Tint(color)),
             ]
             : null;
+        var more = _details?.Invoke(bar);
         Tooltip.Show(at, bar.Name, _format(bar.Value), $"{Charts.FormatShare(Charts.ShareOf(bar.Value, _total))} of {_whole}",
-            rows, linked ? "Click the bar for details" : null, color);
+            more is null ? rows : [.. rows ?? [], .. more.Rows ?? []], linked ? "Click the bar for details" : more?.Note, color);
     }
 
     protected override void ClearHover()

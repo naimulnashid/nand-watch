@@ -18,7 +18,7 @@ namespace NandWatch.App.Views;
 /// <param name="First">The first day recorded; null when no app has been.</param>
 /// <param name="Installed">Whether the app tracer's task is there, for what to say when nothing is recorded.</param>
 /// <param name="Book">The chosen drive and range.</param>
-public sealed record AppsData(IReadOnlyList<(long? Id, string Label)> Drives, AppBook Book, DateOnly? First,
+public sealed record AppsData(AppBook Book, DateOnly? First,
     IReadOnlyDictionary<string, string> Colors, IReadOnlyDictionary<string, AppIcon> Logos, bool Installed)
 {
     public IReadOnlyList<AppUse> Apps { get; } = Book.Uses();
@@ -27,7 +27,6 @@ public sealed record AppsData(IReadOnlyList<(long? Id, string Label)> Drives, Ap
 /// <summary>What Apps is set to show. Days 0 is all of them.</summary>
 public sealed class AppsFilter
 {
-    public long? Drive { get; set; }
     public int Days { get; set; }
     public bool Reads { get; set; }
     public string Query { get; set; } = "";
@@ -54,16 +53,10 @@ public sealed class AppsPage(PageContext ctx) : IPage
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         var today = DateOnly.FromDateTime(DateTime.Now);
         var first = AppHistory.First(conn);
-        var traced = AppHistory.Drives(conn);
-        var drives = HealthQueries.Drives(conn).Where(d => traced.Contains(d.Id))
-            .Select(d => (Id: (long?)d.Id, Label: DriveLabel(conn, d)))
-            .OrderBy(d => d.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
-        if (drives.Count != 1) drives.Insert(0, (null, "All drives"));
-        if (drives.All(d => d.Id != _f.Drive)) _f.Drive = drives[0].Id;
         // Read once: a range or a drive is a part of it, and colours go by rank over everything, so an app keeps its own whatever is chosen.
         var all = AppHistory.Read(conn);
         var from = _f.Days == 0 ? "" : today.AddDays(1 - _f.Days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        _d = new AppsData(drives, all.Where(r => (_f.Drive is null || r.DriveId == _f.Drive) && string.CompareOrdinal(r.Date, from) >= 0), first,
+        _d = new AppsData(all.Where(r => (ctx.Drive is null || r.DriveId == ctx.Drive) && string.CompareOrdinal(r.Date, from) >= 0), first,
             all.Colors(), Logos(ctx, all), CollectorTask.Query(CollectorTask.AppTracerName) is { Exists: true });
     }
 
@@ -89,10 +82,10 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         var page = new StackPanel();
         Action? list = null;
-        page.Children.Add(Filters(d, () => list?.Invoke()));
+        page.Children.Add(Filters(() => list?.Invoke()));
         if (d.Apps.Count == 0)
         {
-            page.Children.Add(Ui.Panel("Apps", null, null, Parts.Note($"No app used {Chosen(d)} in this range. Apps are recorded since {Format.Date(first)}.")));
+            page.Children.Add(Ui.Panel("Apps", null, null, Parts.Note($"No app used {Chosen()} in this range. Apps are recorded since {Format.Date(first)}.")));
             return page;
         }
         // One switch stands on both cards: they are the same bytes, by app and by day.
@@ -111,10 +104,10 @@ public sealed class AppsPage(PageContext ctx) : IPage
         return page;
     }
 
-    private string Chosen(AppsData d) => _f.Drive is null ? "a drive" : d.Drives.First(x => x.Id == _f.Drive).Label;
+    private string Chosen() => ctx.State.Drives.FirstOrDefault(x => x.Id == ctx.Drive) is { } d ? $"{d.Letters} {d.Title}".Trim() : "a drive";
 
-    /// <summary>Search, drive and range in one row over the page, which all of it follows.</summary>
-    private Grid Filters(AppsData d, Action redrawList)
+    /// <summary>Search and range in one row over the page, which all of it follows; the drive is the sidebar's.</summary>
+    private Grid Filters(Action redrawList)
     {
         var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 0, 0, 18.4) };
         void Put(FrameworkElement e, GridLength width)
@@ -138,13 +131,6 @@ public sealed class AppsPage(PageContext ctx) : IPage
         Ui.SetTip(search, "Press / or Ctrl+F");
         _search = search;
         Put(search, new GridLength(1, GridUnitType.Star));
-        if (d.Drives.Count > 1)
-            Put(new OnyxPicker("Drive", [.. d.Drives.Select(x => x.Label)], d.Drives.ToList().FindIndex(x => x.Id == _f.Drive), i =>
-            {
-                _f.Drive = d.Drives[i].Id;
-                _f.Page = 1;
-                ctx.Redraw();
-            }), GridLength.Auto);
         Put(RangePicker.Create("Range", [1, 7, 30, 90, 0], _f.Days, days =>
         {
             _f.Days = days;
@@ -153,10 +139,10 @@ public sealed class AppsPage(PageContext ctx) : IPage
         }), GridLength.Auto);
         var clear = Ui.Button(new FontIcon { Glyph = "\uE711", FontSize = 14 }, padding: new Thickness(12, 0, 12, 0), onPage: true);
         AutomationProperties.SetName(clear, "Clear filters");
-        Ui.SetTip(clear, "Clear the search, drive and range");
+        Ui.SetTip(clear, "Clear the search and range");
         clear.Click += (_, _) =>
         {
-            (_f.Query, _f.Drive, _f.Days, _f.Page) = ("", d.Drives[0].Id, 0, 1);
+            (_f.Query, _f.Days, _f.Page) = ("", 0, 1);
             ctx.Redraw();
         };
         Put(clear, GridLength.Auto);
@@ -208,9 +194,12 @@ public sealed class AppsPage(PageContext ctx) : IPage
     {
         var top = d.Apps.Where(a => Of(a) > 0 && !a.Hidden).OrderByDescending(Of).Take(10)
             .Select(a => new RankBar(a.Key, a.Name, Of(a), AppInk.Hex(AppInk.Of(d.Colors, a.Name)), HasPage: true)).ToList();
+        var byKey = d.Apps.ToDictionary(a => a.Key);
         return Ui.Panel("Top 10", null, Measure(redraw), top.Count == 0
             ? Parts.Note($"Nothing {(_f.Reads ? "read" : "written")} in this range.")
-            : new RankChart(top, Format.BytesText, Axes.ByteTick, labelWidth: 215, whole: "these ten", open: b => Open(b.Id)), rise);
+            : new RankChart(top, Format.BytesText, Axes.ByteTick, labelWidth: 215, whole: "these ten", open: b => Open(b.Id),
+                // Both, whichever is ranked: the other is what the switch hides.
+                details: b => byKey.TryGetValue(b.Id, out var a) ? new TooltipDetail([new("Written", Format.BytesText(a.Written)), new("Read", Format.BytesText(a.Read))], null) : null), rise);
     }
 
     private Border All(AppsData d, DateOnly first, Action redraw, bool rise)

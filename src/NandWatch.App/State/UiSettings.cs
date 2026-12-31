@@ -28,6 +28,12 @@ public sealed class UiSettings
     /// <summary>Closing the window leaves the app in the tray. Off by default (the owner's decision): nothing needs to stay resident.</summary>
     public bool CloseToTray { get; set; }
 
+    /// <summary>The drive last chosen in the sidebar; null is all of them.</summary>
+    public long? Drive { get; set; }
+
+    /// <summary>The sidebar is folded to its icons.</summary>
+    public bool SidebarCollapsed { get; set; }
+
     /// <summary>How the Apps page lists them: "table" or "grid".</summary>
     public string AppsView { get; set; } = "table";
 

@@ -282,9 +282,9 @@ function drawCards(d) {
   $('v-cards').innerHTML = [
     { mark: 'gauge', label: 'Life used by writes', value: num(d.used, 1), unit: '%', accent: true, bar: d.used, sub: [`${bytes(d.last.tb * 1e12)} of ${num(d.rated)} TBW written`], tip: "Bytes written against the maker's endurance rating. Terabytes are decimal (10^12 bytes), as ratings are; HWiNFO and similar tools show binary ones, about 10% lower for the same bytes." },
     { mark: 'heartPulse', label: "Drive's own estimate", value: num(d.own), unit: '% used', bar: d.own, tip: "The drive's own Percentage Used, worked out by its maker. It moves in whole steps and can pass 100%." },
-    { mark: 'layers', label: 'Spare blocks', value: '100', unit: '%', sub: ['The drive warns at 5%'] },
-    { mark: 'trendingUp', label: 'Pace', value: num(d.p30.rate * 1000, 1), unit: ' GB/day', sub: ['Over the last 30 days', `Rating reached in ${years[0] === years[1] ? years[0] : `${years[0]} to ${years[1]}`}`], tip: "When the 30-day and the 90-day pace meet the rating; the drive's page has the dates. The rating is the warranty's limit, not a failure date." },
+    { mark: 'trendingUp', label: 'Pace', value: num(d.p30.rate * 1000, 1), unit: ' GB/day', sub: ['Over the last 30 days', `Rating met ${years[0] === years[1] ? years[0] : `${years[0]} to ${years[1]}`}`], tip: "When the 30-day and the 90-day pace meet the rating; the Life chart has the dates. The rating is the warranty's limit, not a failure date." },
     { mark: 'thermometer', label: 'Temperature', value: num(d.last.temp), unit: '°C', bar: (d.last.temp / d.warn) * 100, sub: [`The drive warns at ${d.warn}°C`] },
+    { mark: 'layers', label: 'Spare blocks', value: '100', unit: '%', sub: ['The drive warns at 5%'] },
     { mark: 'clock', label: 'Power-on time', value: num(d.last.poh), unit: ' h', sub: [`Over ${num(d.cycles)} power cycles`] },
     { mark: 'zapOff', label: 'Unsafe shutdowns', value: num(d.last.unsafe), tip: 'Times the drive lost power without being told first, over its whole life.' },
     { mark: 'triangleAlert', label: 'Media errors', value: '0', tip: 'Data the drive could not read back, over its whole life.' },
@@ -447,12 +447,14 @@ const APPS = [
   ['Windows Search', 3, 4, '#3FA9F5'], ['Discord', 3, 3, '#5865F2'], ['Firefox', 2, 2, '#FF7139'], ['File Explorer', 1.5, 3, '#EC4899'],
 ];
 function drawApps(by) {
-  const recent = drive.days.slice(-60), at = by === 'r' ? 2 : 1;
+  const recent = drive.days.slice(-60), sum = (key) => recent.reduce((s, x) => s + (x[key] || 0), 0);
+  const both = (a) => `Written ${bytes((sum('bytes') * a[1]) / APPS.reduce((s, x) => s + x[1], 0))}<br>Read ${bytes((sum('read') * a[2]) / APPS.reduce((s, x) => s + x[2], 0))}`;
+  const at = by === 'r' ? 2 : 1;
   const total = recent.reduce((sum, x) => sum + ((by === 'r' ? x.read : x.bytes) || 0), 0), all = APPS.reduce((sum, a) => sum + a[at], 0);
   const top = [...APPS].sort((a, b) => b[at] - a[at]).slice(0, 10);
   $('v-apps').innerHTML = top.map((a) => {
     const value = bytes((total * a[at]) / all);
-    return `<div class="rank-row" data-tip="${esc(`<b>${a[0]}</b><br>${value} ${by === 'r' ? 'read' : 'written'}`)}"><span>${a[0]}</span><div><i style="width:${((a[at] / top[0][at]) * 100).toFixed(1)}%;background:${a[3]}"></i></div><b>${value}</b></div>`;
+    return `<div class="rank-row" data-tip="${esc(`<b>${a[0]}</b><br>${both(a)}`)}"><span>${a[0]}</span><div><i style="width:${((a[at] / top[0][at]) * 100).toFixed(1)}%;background:${a[3]}"></i></div><b>${value}</b></div>`;
   }).join('');
 }
 

@@ -49,6 +49,9 @@ public sealed class AppState : IDisposable
     /// <summary>The history has at least one reading.</summary>
     public bool HasData { get; private set; }
 
+    /// <summary>Every drive in the history, by letter: the sidebar's rows.</summary>
+    public IReadOnlyList<DriveEntry> Drives { get; private set; } = [];
+
     /// <summary>The newest good run, for the stall check.</summary>
     public DateTimeOffset? LastOk { get; private set; }
 
@@ -67,21 +70,31 @@ public sealed class AppState : IDisposable
     public async Task ReloadAsync()
     {
         var path = DatabasePath;
-        var (hasData, lastOk, lastReading, scheduled, signature) = await Task.Run(() =>
+        var (hasData, lastOk, lastReading, scheduled, signature, drives) = await Task.Run(() =>
         {
             var on = CollectorTask.Query() is not ({ Exists: false } or { Enabled: false });
-            if (path is null || !File.Exists(path)) return (false, (DateTimeOffset?)null, (DateTimeOffset?)null, on, (string?)null);
+            if (path is null || !File.Exists(path)) return (false, (DateTimeOffset?)null, (DateTimeOffset?)null, on, (string?)null, (IReadOnlyList<DriveEntry>)[]);
             using var conn = HealthDb.OpenRead(path);
-            return (HealthDb.CountReadings(conn) > 0, HealthQueries.Summary(conn).LastOk, HealthQueries.LastReading(conn), on, Signature(conn));
+            return (HealthDb.CountReadings(conn) > 0, HealthQueries.Summary(conn).LastOk, HealthQueries.LastReading(conn), on, Signature(conn), Entries(conn));
         });
         Loaded = true;
         HasData = hasData;
+        Drives = drives;
         LastOk = lastOk;
         LastReading = lastReading;
         Scheduled = scheduled;
         _signature = signature;
         Changed?.Invoke();
     }
+
+    private static IReadOnlyList<DriveEntry> Entries(SqliteConnection conn) =>
+    [
+        .. Views.OverviewPage.Summaries(conn, DateTimeOffset.UtcNow).Select(d =>
+        {
+            var (status, kind) = Views.OverviewPage.StatusOf(d);
+            return new DriveEntry(d.Drive.Id, string.Join(" ", d.Volumes.Select(v => v.Letter)), d.Drive.Title, status, kind);
+        }).OrderBy(d => d.Letters.Length == 0).ThenBy(d => d.Letters, StringComparer.OrdinalIgnoreCase),
+    ];
 
     /// <summary>
     /// One collector run, in this process, off the UI thread: the same code the
@@ -239,6 +252,9 @@ public sealed class AppState : IDisposable
 
     public void Dispose() => _watcher?.Dispose();
 }
+
+/// <summary>A drive as the sidebar shows it.</summary>
+public sealed record DriveEntry(long Id, string Letters, string Title, string Status, Theme.Ui.BadgeKind Kind);
 
 /// <param name="Missed">The drives' health log the RST reader did not bring; null when it did, or none needs it.</param>
 public sealed record SyncOutcome(CollectResult? Result, RstMissed? Missed);

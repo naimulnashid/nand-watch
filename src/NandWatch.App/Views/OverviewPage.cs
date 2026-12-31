@@ -23,13 +23,16 @@ public sealed record DriveSummary(
     int HistoryDays);
 
 /// <summary>
-/// Every drive: its life used, its health, its pace and its free space. The
-/// two life figures (written against the rating, and the drive's own) stand
-/// side by side and are never blended.
+/// All the drives together: for each its life used, its pace, its temperature
+/// and what it writes a day, then every volume's free space. The two life
+/// figures (written against the rating, and the drive's own) stand side by
+/// side and are never blended. One drive chosen in the sidebar has
+/// <see cref="DrivePage"/> in this page's place, and every figure here leads there.
 /// </summary>
 public sealed class OverviewPage(PageContext ctx) : IPage
 {
     private IReadOnlyList<DriveSummary> _drives = [];
+    private IReadOnlyDictionary<long, IReadOnlyList<DayWrites>> _days = new Dictionary<long, IReadOnlyList<DayWrites>>();
     private bool _rstInstalled;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
 
@@ -38,6 +41,12 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         _now = DateTimeOffset.UtcNow;
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         _drives = Summaries(conn, _now);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_now, TimeZoneInfo.Local).DateTime);
+        _days = _drives.ToDictionary(d => d.Drive.Id, d =>
+        {
+            var written = HealthQueries.Written(conn, d.Drive.Id);
+            return written.Count == 0 ? [] : WriteHistory.Daily(written, written[0].LocalDate, today, HealthQueries.HealthInterval(conn, d.Drive.Id)).Days;
+        });
         _rstInstalled = CollectorTask.Query(CollectorTask.RstReaderName) is { Exists: true };
     }
 
@@ -63,6 +72,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         _now = DateTimeOffset.UtcNow;
         _drives = Views.Placeholder.Drives(_now);
+        _days = _drives.Where(d => d.Life is not null).ToDictionary(d => d.Drive.Id, _ => Views.Placeholder.Drive(_now).Writes);
     }
 
     public UIElement Build()
@@ -92,7 +102,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         return next > local ? next : next.AddHours(1);
     }
 
-    /// <summary>A drive: its name and way in, then its cards, straight on the page (a card in a card says nothing twice).</summary>
+    /// <summary>A drive: its name, then its cards and its days, straight on the page (a card in a card says nothing twice).</summary>
     private StackPanel DriveSection(DriveSummary d, int delay)
     {
         var letters = string.Join(" ", d.Volumes.Select(v => v.Letter));
@@ -103,40 +113,36 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var subtitle = string.Join(" · ", new[] { letters, model, $"firmware {d.Drive.Firmware}", source }.Where(s => s.Length > 0));
         var body = new StackPanel { Spacing = 18.4 };
         var latest = d.Latest;
+        var id = d.Drive.Id;
+        Border To(Border card, string section, string what) => Parts.Linked(card, $"{what}, {d.Drive.Title}", () => ctx.OpenDrive(id, section));
 
+        if (DriveCards.Trouble(latest) is { } trouble)
+        {
+            trouble.Margin = new Thickness(0); // the body has the gaps
+            body.Children.Add(trouble);
+        }
         if (latest is { HasHealth: true } && d.Life is { } life)
         {
-            body.Children.Add(Parts.Grid(220,
-                DriveCards.Life(life, delay),
-                DriveCards.Estimate(latest, delay + 40),
-                Parts.FigureCard(LineIcon.Layers, "Spare blocks",
-                    Parts.NumberValue(latest.AvailableSpare ?? 0, v => Math.Round(v).ToString("N0"), "%",
-                        latest.AvailableSpare <= latest.SpareThreshold ? OnyxTheme.DangerBrush : null),
-                    $"The drive warns at {latest.SpareThreshold}%", delay + 80),
-                DriveCards.Pace(life, d.HistoryDays, delay + 120)));
-
-            body.Children.Add(Parts.Grid(220,
-                DriveCards.Temperature(latest, delay + 160),
-                Parts.FigureCard(LineIcon.Clock, "Power-on time", Parts.CountValue(latest.PowerOnHours ?? 0, "h"),
-                    latest.PowerCycles is { } cycles ? $"Over {Format.Count(cycles)} power cycles" : null, delay + 200),
-                Parts.FigureCard(LineIcon.ZapOff, "Unsafe shutdowns", Parts.CountValue(latest.UnsafeShutdowns ?? 0),
-                    null, delay + 240, "Times the drive lost power without being told first, over its whole life."),
-                Parts.FigureCard(LineIcon.TriangleAlert, "Media errors", Parts.CountValue(latest.MediaErrors ?? 0, null, latest.MediaErrors > 0 ? OnyxTheme.DangerBrush : null),
-                    latest.MediaErrors > 0 ? "Back up now" : null, delay + 280, "Data the drive could not read back, over its whole life.")));
+            body.Children.Add(Parts.Grid(250,
+                To(DriveCards.Life(life, delay), DrivePage.Life, "Life chart"),
+                To(DriveCards.Estimate(latest, delay + 40), DrivePage.Life, "Life chart"),
+                To(DriveCards.Pace(life, d.HistoryDays, delay + 80), DrivePage.Life, "Life chart"),
+                To(DriveCards.Temperature(latest, delay + 120), DrivePage.Temperature, "Temperature chart")));
+            var days = _days.GetValueOrDefault(id) ?? [];
+            // A line needs a second day.
+            if (days.Count > 1)
+            {
+                var chart = Ui.Panel("Written per day", null, null, new TrendChart(
+                    DailyBytes.Points(days), Format.BytesText, iso => Format.DayLong(Heatmap.Parse(iso)),
+                    Axes.ByteTick, iso => Format.DayShort(Heatmap.Parse(iso)), height: 190));
+                chart.Margin = new Thickness(0);
+                body.Children.Add(To(chart, DrivePage.PerDay, "Written per day"));
+            }
         }
         else
         {
-            body.Children.Add(Ui.Card(Parts.Note(d.HealthRefused is null
-                ? "No health log has been read from this drive yet. Temperature, free space and its error log are recorded every hour."
-                : _rstInstalled
-                    ? "Intel RST does not pass this drive's health log on to a standard account. The RST reader is installed and reads it once a day; its first read has not landed yet (Sync now fetches it). Temperature, free space and the error log are recorded every hour."
-                    : "Intel RST does not pass this drive's health log on to a standard account, so its wear, data written and spare are not recorded yet. Temperature, free space and the error log are recorded every hour. scripts\\Install.ps1 -RstReader adds a daily read through Intel RST (one administrator approval)."), new Thickness(25.6)));
-            body.Children.Add(Parts.Grid(220,
-                DriveCards.Temperature(latest, delay),
-                Parts.FigureCard(LineIcon.ScrollText, "Error log",
-                    d.ErrorLog is { Value: > 0 } log ? Parts.CountValue(log.Value) : Parts.TextValue("Empty"),
-                    d.ErrorLog is { Value: > 0 } l2 ? $"The newest entry's number, unchanged since {Format.When(l2.Since, _now, TimeZoneInfo.Local)}. Rejected requests from software add to it; it is not wear." : null,
-                    delay + 40)));
+            body.Children.Add(Ui.Card(Parts.Note(DriveCards.NoHealth(d.HealthRefused, _rstInstalled)), new Thickness(25.6)));
+            body.Children.Add(Parts.Grid(250, To(DriveCards.Temperature(latest, delay), DrivePage.Temperature, "Temperature chart"), DriveCards.ErrorLog(d.ErrorLog, _now, delay + 40)));
         }
 
         var section = new StackPanel { Margin = new Thickness(0, 0, 0, 44) };
@@ -145,7 +151,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         return section;
     }
 
-    /// <summary>The drive's name with its status, what it is, and the way into its history.</summary>
+    /// <summary>The drive's name, which chooses it, with its status and what it is.</summary>
     private Grid DriveHead(DriveSummary d, string subtitle)
     {
         var chip = new Border
@@ -175,29 +181,16 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         titles.Children.Add(title);
         if (subtitle.Length > 0) titles.Children.Add(Ui.Text(subtitle, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
 
-        // The way into a drive's history is its one action, so it is the accent button, not a link.
-        var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
-        words.Children.Add(LineIcon.Of(LineIcon.ChartLine, OnyxTheme.AccentBrightBrush));
-        words.Children.Add(Ui.Text("Charts and history", TextStyle.Small, 570, OnyxTheme.AccentBrightBrush, selectable: false));
-        var open = Ui.Button(words, primary: true, onPage: true);
-        open.VerticalAlignment = VerticalAlignment.Center;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"Charts and history, {d.Drive.Title}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(open, $"charts-{d.Drive.Id}");
-        open.Click += (_, _) => Open(d.Drive.Id);
-
         var head = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 0, 0, 18.4) };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(chip);
         Grid.SetColumn(titles, 1);
         head.Children.Add(titles);
-        Grid.SetColumn(open, 2);
-        head.Children.Add(open);
         return head;
     }
 
-    private void Open(long drive) => ctx.Navigate(new Route(PageKind.Drive, drive));
+    private void Open(long drive, string? section = null) => ctx.OpenDrive(drive, section);
 
     /// <summary>Every volume's free space as a ring, side by side, in the drives' order.</summary>
     private StackPanel FreeSpace(IReadOnlyList<DriveSummary> drives, int delay)
@@ -230,7 +223,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var ring = new UsageRing(1 - free, low ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrush, centre);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
-        var letter = Ui.Link(Ui.Text(v.Letter, TextStyle.H2, 650, spacing: -0.02, selectable: false), () => Open(drive.Id));
+        var letter = Ui.Link(Ui.Text(v.Letter, TextStyle.H2, 650, spacing: -0.02, selectable: false), () => Open(drive.Id, DrivePage.FreeSpace));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(letter, $"{v.Letter} {drive.Title}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(letter, $"volume-{v.Letter}");
         // The card's own handler would open the page a second time.
@@ -248,7 +241,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
         var card = OnyxCursor.Hand(Ui.Card(row, new Thickness(22), hover: true));
-        card.Tapped += (_, _) => Open(drive.Id);
+        card.Tapped += (_, _) => Open(drive.Id, DrivePage.FreeSpace);
         Ui.Rise(card, delay);
         return card;
     }

@@ -29,7 +29,12 @@ public sealed class EventsPage(PageContext ctx) : IPage
         _now = DateTimeOffset.UtcNow;
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         var drives = HealthQueries.Drives(conn);
-        _d = new EventsData(drives, HealthQueries.DiskNumbers(conn), HealthQueries.StorageEvents(conn), HealthQueries.UnsafeShutdowns(conn, drives.Select(d => d.Id)));
+        var disks = HealthQueries.DiskNumbers(conn);
+        var storage = HealthQueries.StorageEvents(conn);
+        var shutdowns = HealthQueries.UnsafeShutdowns(conn, drives.Select(d => d.Id).Where(id => ctx.Drive is null || id == ctx.Drive));
+        // One drive: what names its disk. What names another, or none, is with all the drives.
+        if (ctx.Drive is { } only) storage = [.. storage.Where(g => g.Disk is { } n && disks.TryGetValue(n, out var id) && id == only)];
+        _d = new EventsData(drives, disks, storage, shutdowns);
     }
 
     public void Placeholder()
@@ -61,7 +66,9 @@ public sealed class EventsPage(PageContext ctx) : IPage
     private Border StoragePanel(EventsData d, TimeZoneInfo zone)
     {
         if (d.Storage.Count == 0)
-            return Ui.Panel("Storage errors and warnings", null, null, Parts.Note("None kept: Windows has logged no storage warning or error for as far back as its log reached."));
+            return Ui.Panel("Storage errors and warnings", null, null, Parts.Note(ctx.Drive is null
+                ? "None kept: Windows has logged no storage warning or error for as far back as its log reached."
+                : "None kept for this drive. Any that name another disk are under All drives."));
         var body = new StackPanel { Spacing = 22 };
         foreach (var disk in d.Storage.GroupBy(g => g.Disk))
         {

@@ -36,7 +36,11 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
         using var conn = HealthDb.OpenRead(ctx.State.DatabasePath!);
         var book = AppHistory.Read(conn);
         if (!book.Apps.ContainsKey(key)) throw new InvalidOperationException("That app is not in the history.");
-        _d = new AppPageData(book, key, [.. HealthQueries.Drives(conn).Select(d => (d.Id, AppsPage.DriveLabel(conn, d)))], book.Colors(), AppsPage.Logos(ctx, book));
+        var colors = book.Colors();
+        var logos = AppsPage.Logos(ctx, book);
+        // Its days, its share and its programs are the chosen drive's; its colour is its own everywhere.
+        if (ctx.Drive is { } only) book = book.Where(r => r.DriveId == only);
+        _d = new AppPageData(book, key, [.. HealthQueries.Drives(conn).Select(d => (d.Id, AppsPage.DriveLabel(conn, d)))], colors, logos);
     }
 
     public void Placeholder() => _d = Views.Placeholder.App();
@@ -59,11 +63,11 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
             return Parts.FigureCard(icon, label, Parts.TextValue($"{value} {unit}"), sub, delay);
         }
         string Share(long of, long all, string verb) => all > 0 ? $"{Format.Percent(100.0 * of / all)} of all bytes {verb}" : "";
-        var cards = Parts.Grid(220,
+        var cards = Parts.Grid(250,
             Card(LineIcon.Pencil, "Written", use.Written, Share(use.Written, written, "written"), 0),
             Card(LineIcon.ArrowDownToLine, "Read", use.Read, Share(use.Read, read, "read"), 40),
-            Card(LineIcon.ChartColumn, "Written per active day", (double)use.Written / days, $"Over {use.Days} active {(use.Days == 1 ? "day" : "days")}", 80),
-            Card(LineIcon.ChartLine, "Read per active day", (double)use.Read / days, $"Over {use.Days} active {(use.Days == 1 ? "day" : "days")}", 120));
+            Card(LineIcon.ChartColumn, "Written per day", (double)use.Written / days, $"Over {use.Days} active {(use.Days == 1 ? "day" : "days")}", 80),
+            Card(LineIcon.ChartLine, "Read per day", (double)use.Read / days, $"Over {use.Days} active {(use.Days == 1 ? "day" : "days")}", 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4); // the gap a panel keeps below itself
         page.Children.Add(cards);
 

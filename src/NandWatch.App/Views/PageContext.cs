@@ -9,21 +9,23 @@ public enum PageKind
     Apps,
     Events,
     Sync,
-
-    /// <summary>One drive's charts, reached from its panel on the Overview.</summary>
-    Drive,
-
     /// <summary>One app's days and programs, reached from its name on Apps.</summary>
     App,
 }
 
-public sealed record Route(PageKind Kind, long? DriveId = null, string? App = null);
+public sealed record Route(PageKind Kind, string? App = null);
 
 /// <summary>What every page needs from the shell.</summary>
 public sealed class PageContext
 {
     public required AppState State { get; init; }
     public required Action<Route> Navigate { get; init; }
+
+    /// <summary>The drive every page is about, chosen in the sidebar; null is all of them.</summary>
+    public long? Drive { get; set; }
+
+    /// <summary>Chooses a drive and shows its Overview, at a chart when one is named (<see cref="IPage.Section"/>).</summary>
+    public required Action<long, string?> OpenDrive { get; init; }
 
     /// <summary>Reloads and rebuilds the current page in place, keeping the scroll position.</summary>
     public required Action Redraw { get; init; }
@@ -57,6 +59,9 @@ public interface IPage
 
     /// <summary>Where the page's "←" link and the Backspace key go; null for a top-level page.</summary>
     Route? Back => null;
+
+    /// <summary>A part of the page by name, to scroll to when a figure elsewhere leads to it; null when there is none.</summary>
+    FrameworkElement? Section(string name) => null;
 
     /// <summary>Puts the keyboard in the page's search box ("/" or Ctrl+F); false when it has none.</summary>
     bool FocusSearch() => false;

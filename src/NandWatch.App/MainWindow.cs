@@ -41,6 +41,8 @@ public sealed class MainWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _stallTimer;
 
     private Route _route = new(PageKind.Overview);
+    /// <summary>The part of the next page to stand at, instead of its top.</summary>
+    private string? _section;
     private IPage? _page;
     private int _buildToken;
     private bool _syncing;
@@ -51,7 +53,7 @@ public sealed class MainWindow : Window
         _settings = settings;
         _exit = exit;
         Content = Root;
-        _ctx = new PageContext { State = state, Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true), SyncNow = SyncNowAsync, Window = this };
+        _ctx = new PageContext { State = state, Navigate = Navigate, Drive = settings.Drive, OpenDrive = (id, section) => SelectDrive(id, section, overview: true), Redraw = () => Rebuild(keepScroll: true), SyncNow = SyncNowAsync, Window = this };
         _sync = BuildSyncButton();
 
         Zoom.Set(settings.Zoom);
@@ -71,6 +73,8 @@ public sealed class MainWindow : Window
 
         state.Changed += () =>
         {
+            KeepDrive();
+            UpdateSidebar();
             UpdateChrome();
             Rebuild(keepScroll: true);
         };
@@ -240,9 +244,27 @@ public sealed class MainWindow : Window
         var main = new Grid();
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        // The sidebar says which drive, the top bar which page (rulebook: ui, "Navigation").
+        _frame = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        var shell = new Grid();
+        shell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _sidebar = BuildSidebar();
+        shell.Children.Add(_sidebar);
+        Grid.SetColumn(main, 1);
+        shell.Children.Add(main);
+        // The shell's own width, so page zoom counts as a narrower window.
+        shell.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < SidebarNeeds;
+            if (narrow == _narrow) return;
+            _narrow = narrow;
+            _openWhileNarrow = false;
+            _side.Fold(SidebarFolded, animate: false);
+        };
         // Everything below the title bar zooms, as a browser zooms the page and
         // not its own chrome. See Controls/ZoomBox.
-        _zoomBox = new ZoomBox(main) { Zoom = Zoom.Level };
+        _zoomBox = new ZoomBox(shell) { Zoom = Zoom.Level };
         Grid.SetRow(_zoomBox, 1);
         Root.Children.Add(_zoomBox);
         Root.Children.Add(ZoomIndicator());
@@ -256,9 +278,8 @@ public sealed class MainWindow : Window
         column.Children.Add(Footer());
         // The frame is pinned to the viewport's width and the column centres in
         // it: a ScrollViewer centres a MaxWidth column by its DESIRED width.
-        _frame = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        // OnyxSidebar sets that width, as it moves the page when it folds.
         _frame.Children.Add(column);
-        _scroller.SizeChanged += (_, e) => _frame.Width = e.NewSize.Width;
         _scroller.Content = _frame;
         // Behind the page, a surface for the light theme's card shadows to fall
         // on (see Ui.ShadowReceiver): the page's own ancestors cannot receive.
@@ -301,6 +322,20 @@ public sealed class MainWindow : Window
             Navigate(back);
         };
         Root.KeyboardAccelerators.Add(altLeft);
+
+        // Alt+1 to Alt+9: the sidebar's rows, top to bottom. Read when pressed: a drive can be added.
+        for (var i = 0; i < 9; i++)
+        {
+            var at = i;
+            var key = new KeyboardAccelerator { Key = global::Windows.System.VirtualKey.Number1 + i, Modifiers = global::Windows.System.VirtualKeyModifiers.Menu };
+            key.Invoked += (_, e) =>
+            {
+                if (_state.Drives.Count < 2 || at > _state.Drives.Count) return;
+                e.Handled = true;
+                SelectDrive(at == 0 ? null : _state.Drives[at - 1].Id);
+            };
+            Root.KeyboardAccelerators.Add(key);
+        }
 
         // "/" and Ctrl+F go to the page's search box, where it has one (Apps):
         // Data Usage's. "/" by the character, not the key, so it works on any
@@ -360,6 +395,151 @@ public sealed class MainWindow : Window
     private static Border Footer() => OnyxFrame.Footer(
         "Local only · no telemetry, no outbound requests · reads drives, never writes to them",
         $"© {DateTime.Now.Year} Naimul Nashid · v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}");
+
+    /* ------------------------------------------------------------ Sidebar */
+
+    private Border _sidebar = null!;
+    private OnyxSidebar _side = null!;
+    private readonly StackPanel _drives = new() { Spacing = 4 };
+
+    /// <summary>Below this width the open sidebar leaves the page too little room, so it folds to its icons.</summary>
+    private const double SidebarNeeds = 1000;
+    private bool _narrow, _openWhileNarrow;
+
+    private bool SidebarFolded => _narrow ? !_openWhileNarrow : _settings.SidebarCollapsed;
+
+    private Border BuildSidebar()
+    {
+        var stack = new StackPanel { Padding = new Thickness(10, 12, 10, 10) };
+        var bar = new Border
+        {
+            Background = OnyxTheme.SurfaceBrush,
+            BorderBrush = OnyxTheme.BorderBrush,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = stack,
+            Visibility = Visibility.Collapsed,
+        };
+        _side = new OnyxSidebar(bar, _scroller, _frame, SidebarFolded);
+        var icon = new Image { Width = 24, Height = 24, Source = new BitmapImage(new Uri("ms-appx:///Assets/app-icon.png")) };
+        stack.Children.Add(_side.Head("NAND Watch", icon, () =>
+        {
+            // In a narrow window it opens for now; the remembered choice is a wide window's.
+            if (_narrow) _openWhileNarrow = !_openWhileNarrow;
+            else
+            {
+                var folded = _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
+                UiSettings.Change(s => s.SidebarCollapsed = folded);
+            }
+            _side.Fold(SidebarFolded);
+        }));
+        stack.Children.Add(_drives);
+        return bar;
+    }
+
+    /// <summary>One row for all the drives and one for each. With a single drive there is nothing to choose, and no bar.</summary>
+    private void UpdateSidebar()
+    {
+        var drives = _state.Drives;
+        _sidebar.Visibility = drives.Count > 1 && _state.DataDir is not null ? Visibility.Visible : Visibility.Collapsed;
+        _side.Clear();
+        OnyxFocus.Keep(_drives, () =>
+        {
+            _drives.Children.Clear();
+            _drives.Children.Add(DriveRow(null, "All drives", $"{drives.Count} drives", LineIcon.Layers, null));
+            foreach (var d in drives) _drives.Children.Add(DriveRow(d.Id, d.Letters.Length > 0 ? d.Letters : d.Title, d.Letters.Length > 0 ? d.Title : "No volume", LineIcon.MemoryStick, d));
+        });
+    }
+
+    private Button DriveRow(long? id, string label, string caption, string icon, DriveEntry? drive)
+    {
+        var active = id == _ctx.Drive;
+        var ink = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
+        // Built the same open or folded, so folding moves nothing but the bar's edge (OnyxSidebar).
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
+        var mark = LineIcon.Of(icon, ink, 20, 1.75);
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(mark);
+        var problem = drive is { Kind: Ui.BadgeKind.Bad or Ui.BadgeKind.Caution } ? drive : null;
+        var name = Ui.Text(label, TextStyle.Small, 600, ink, -0.01, selectable: false);
+        var under = Ui.Text(caption, TextStyle.Caption, 400, active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextFaintBrush, selectable: false);
+        foreach (var text in new[] { name, under })
+        {
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            // The words give the mark its room.
+            text.MaxWidth = problem is null ? 160 : 132;
+        }
+        row.Children.Add(_side.Words(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, under } }));
+        var content = new Grid { Children = { row } };
+        if (problem is not null)
+        {
+            FontIcon Warn(double size) => new()
+            {
+                Glyph = "\uE7BA",
+                FontSize = size,
+                Foreground = problem.Kind == Ui.BadgeKind.Bad ? OnyxTheme.DangerBrush : OnyxTheme.WarningBrush,
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            content.Children.Add(_side.Words(Warn(15)));
+            var corner = Warn(11);
+            corner.VerticalAlignment = VerticalAlignment.Top;
+            corner.Margin = new Thickness(0, -5, -9, 0);
+            content.Children.Add(_side.FoldedMark(corner));
+        }
+        var button = new Button
+        {
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 9, 10, 9),
+            CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
+            BorderThickness = new Thickness(1),
+            Background = active ? OnyxTheme.AccentDimBrush : OnyxTheme.TransparentBrush,
+            BorderBrush = active ? OnyxTheme.AccentGlowBrush : OnyxTheme.TransparentBrush,
+        };
+        button.Resources["ButtonBackgroundPointerOver"] = active ? OnyxTheme.AccentDimBrush : OnyxTheme.HoverFillBrush;
+        button.Resources["ButtonBackgroundPressed"] = active ? OnyxTheme.AccentDimBrush : OnyxTheme.HoverFillBrush;
+        if (!active)
+        {
+            // Faint text is too weak on the hover fill.
+            button.PointerEntered += (_, _) => under.Foreground = OnyxTheme.TextDimBrush;
+            button.PointerExited += (_, _) => under.Foreground = OnyxTheme.TextFaintBrush;
+        }
+        var says = $"{label}, {caption}{(problem is null ? "" : $", {problem.Status}")}";
+        Ui.SetTip(button, says);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, says);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, $"scope-{id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "all"}");
+        button.Click += (_, _) => SelectDrive(id);
+        return OnyxCursor.Hand(button);
+    }
+
+    /// <summary>A drive no longer in the history is let go, and a single one is always the choice.</summary>
+    private void KeepDrive()
+    {
+        var drives = _state.Drives;
+        var keep = drives.Count == 1 ? drives[0].Id : drives.Any(d => d.Id == _ctx.Drive) ? _ctx.Drive : null;
+        if (!_state.HasData || keep == _ctx.Drive) return;
+        _ctx.Drive = keep;
+        _page = null;
+    }
+
+    /// <summary>
+    /// Every page follows the drive, so the tab stays; from Sync Status, which is about
+    /// NAND Watch itself, and when it is the one already chosen, it leads to the Overview.
+    /// </summary>
+    private void SelectDrive(long? id, string? section = null, bool overview = false)
+    {
+        if (overview || id == _ctx.Drive || _route.Kind == PageKind.Sync) _route = new Route(PageKind.Overview);
+        if (id != _ctx.Drive)
+        {
+            _ctx.Drive = _settings.Drive = id;
+            UiSettings.Change(s => s.Drive = id);
+        }
+        _section = section;
+        _page = null;
+        UpdateSidebar();
+        UpdateChrome();
+        Rebuild(keepScroll: false);
+    }
 
     /* ------------------------------------------------------------ Top bar */
 
@@ -553,8 +733,7 @@ public sealed class MainWindow : Window
         PageKind.Apps => new AppsPage(_ctx),
         PageKind.App => new AppPage(_ctx, route.App ?? ""),
         PageKind.Events => new EventsPage(_ctx),
-        PageKind.Drive => new DrivePage(_ctx, route.DriveId ?? 0),
-        _ => new OverviewPage(_ctx),
+        _ => _ctx.Drive is { } drive ? new DrivePage(_ctx, drive) : new OverviewPage(_ctx),
     };
 
     /// <summary>
@@ -619,7 +798,10 @@ public sealed class MainWindow : Window
         }
 
         _scroller.UpdateLayout();
-        _scroller.ChangeView(null, keepScroll ? offset : 0, null, disableAnimation: true);
+        if (_section is { } name && page.Section(name) is { } part)
+            _scroller.ChangeView(null, Math.Max(0, part.TransformToVisual(_frame).TransformPoint(default).Y - 20), null, disableAnimation: true);
+        else _scroller.ChangeView(null, keepScroll ? offset : 0, null, disableAnimation: true);
+        _section = null;
         ApplyDebugView();
     }
 
@@ -642,8 +824,8 @@ public sealed class MainWindow : Window
         Title = "NAND Watch";
         foreach (var (kind, tab) in _tabs)
         {
-            // A drive's page belongs to the Overview it opens from, and an app's to Apps.
-            var active = kind == _route.Kind switch { PageKind.Drive => PageKind.Overview, PageKind.App => PageKind.Apps, var own => own };
+            // An app's page belongs to Apps, which it opens from.
+            var active = kind == (_route.Kind == PageKind.App ? PageKind.Apps : _route.Kind);
             OnyxTopBar.Mark(tab, active);
         }
     }
@@ -664,8 +846,16 @@ public sealed class MainWindow : Window
         if (_debugApplied || Environment.GetEnvironmentVariable("NANDWATCH_DEBUG_VIEW") is not { Length: > 0 } spec) return;
         var parts = spec.Split(',');
         var kind = Enum.TryParse<PageKind>(parts[0], true, out var k) ? k : PageKind.Overview;
-        var target = new Route(kind, kind == PageKind.Drive && parts.Length > 2 && long.TryParse(parts[1], out var id) ? id : null,
-            kind == PageKind.App && parts.Length > 2 ? parts[1] : null);
+        // "drive,id,scroll" is the Overview with that drive chosen.
+        if (parts[0].Equals("drive", StringComparison.OrdinalIgnoreCase) && parts.Length > 2 && long.TryParse(parts[1], out var id) && id != _ctx.Drive)
+        {
+            _ctx.Drive = id;
+            _page = null;
+            UpdateSidebar();
+            Rebuild(keepScroll: false);
+            return;
+        }
+        var target = new Route(kind, kind == PageKind.App && parts.Length > 2 ? parts[1] : null);
         if (_route != target)
         {
             Navigate(target);

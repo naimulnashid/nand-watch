@@ -41,7 +41,7 @@ public static class Placeholder
             new AppDay(key, key, $"Example app {i}", "svc:example", 1 + day % 2, today.AddDays(day - 29).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), (26 - i) * 100_000_000L, (26 - i) * 200_000_000L)))]);
     }
 
-    public static AppsData Apps() => new([(null, "All drives"), (1, "C: Example drive")], Book(),
+    public static AppsData Apps() => new(Book(),
         DateOnly.FromDateTime(DateTime.Now).AddDays(-29), new Dictionary<string, string>(), new Dictionary<string, AppIcon>(), true);
 
     public static AppPageData App() => new(Book(), "3", [(1, "C: Example drive"), (2, "D: Example drive")], new Dictionary<string, string>(), new Dictionary<string, AppIcon>());
