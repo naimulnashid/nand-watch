@@ -92,9 +92,9 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
             if (next == app.Key) ctx.Redraw();
             else ctx.Navigate(new Route(PageKind.App, App: next));
         };
-        return Parts.SubpageHead("Apps", () => ctx.Navigate(Back), app.Name,
-            AppIconView.Create(app.Name, AppInk.Of(d.Colors, app.Name), logo, use.Path, 30), edit,
-            app.Hidden ? Ui.Badge("Hidden") : null, app.Key == AppIdentity.Windows ? AppsPage.WhatWindowsIs : null);
+        return Parts.RowHead(app.Name, edit, Parts.BackButton("Apps", () => ctx.Navigate(Back)),
+            AppIconView.Create(app.Name, AppInk.Of(d.Colors, app.Name), logo, use.Path, 30),
+            app.Hidden ? Ui.Badge("Hidden") : null, tip: app.Key == AppIdentity.Windows ? AppsPage.WhatWindowsIs : null);
     }
 
     private Border PerDay(AppPageData d, Action redraw, bool rise)

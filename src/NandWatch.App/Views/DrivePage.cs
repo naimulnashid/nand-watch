@@ -112,22 +112,14 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
         var model = s.Drive.Title == s.Drive.Model.Trim() ? "" : s.Drive.Model.Trim();
         var sub = string.Join(" · ", new[] { letters, model, $"firmware {s.Drive.Firmware}" }.Where(x => x.Length > 0));
         var status = OverviewPage.Status(s, onPage: true);
-        var head = new Grid { ColumnSpacing = 16 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(Parts.PageHead(s.Drive.Title, sub, after: status));
-        var edit = Ui.Button(LineIcon.Of(LineIcon.Pencil, OnyxTheme.TextBrush, 18), padding: new Thickness(10));
-        edit.VerticalAlignment = VerticalAlignment.Bottom;
-        edit.Margin = new Thickness(0, 0, 0, 35); // the head's own, so the two end on one line
+        var edit = Ui.Button(LineIcon.Of(LineIcon.Pencil, OnyxTheme.TextBrush, 18), padding: new Thickness(10), onPage: true);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "Edit drive");
         Ui.SetTip(edit, "Edit the drive's name and rating");
         edit.Click += async (_, _) =>
         {
             if (await DriveDialog.Show(ctx, s.Drive)) ctx.Redraw();
         };
-        Grid.SetColumn(edit, 1);
-        head.Children.Add(edit);
-        page.Children.Add(head);
+        page.Children.Add(Parts.RowHead(s.Drive.Title, edit, badge: status, sub: sub));
 
         if (DriveCards.Trouble(s.Latest) is { } trouble) page.Children.Add(trouble);
         Border Temp(int delay) => To(DriveCards.Temperature(s.Latest, delay), Temperature, "Temperature chart");

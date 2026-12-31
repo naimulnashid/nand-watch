@@ -11,68 +11,57 @@ namespace NandWatch.App.Views;
 /// <summary>Pieces more than one page draws.</summary>
 public static class Parts
 {
-    /// <summary>The page's h1 and the line under it.</summary>
-    public static StackPanel PageHead(string title, string? sub, UIElement? before = null, UIElement? after = null)
-    {
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
-        if (before is not null) head.Children.Add(before);
-        var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        // A drive's name is the owner's, so it can be longer than the window.
-        h1.TextTrimming = TextTrimming.CharacterEllipsis;
-        h1.IsTextTrimmedChanged += (t, _) => Ui.SetTip(t, title);
-        head.Children.Add(h1);
-        if (sub is not null)
-        {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
-            line.Children.Add(Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
-            if (after is not null) line.Children.Add(after);
-            head.Children.Add(line);
-        }
-        return head;
-    }
-
     /// <summary>
-    /// A page under another one, headed in one row so its figures start high
-    /// (rulebook: ui, "Navigation" 11): back, mark, name, and the page's own
-    /// button at the right end. A name too long for the row ends in an
-    /// ellipsis and shows itself whole on hover.
+    /// A page's name and what goes with it, in one row so its figures start
+    /// high (rulebook: ui, "Navigation" 11): an app's page, and one drive's.
     /// </summary>
+    /// <param name="action">The page's own button, at the right end.</param>
+    /// <param name="back">For a page under another one: <see cref="BackButton"/>.</param>
+    /// <param name="badge">Right after the name: "Hidden", a drive's status.</param>
+    /// <param name="sub">The line about it, after the name.</param>
     /// <param name="tip">What the name means, when that needs saying.</param>
-    /// <param name="badge">Right after the name: "Hidden".</param>
-    public static Grid SubpageHead(string backTo, Action goBack, string title, FrameworkElement mark, FrameworkElement action,
-        FrameworkElement? badge = null, string? tip = null)
+    /// <remarks>
+    /// Out of room, the line gives way first, then the name; each ends in an
+    /// ellipsis and shows itself whole on hover. The name's column is Auto,
+    /// which measures it at infinite width, so its limit is set from the row.
+    /// </remarks>
+    public static Grid RowHead(string title, FrameworkElement action, FrameworkElement? back = null, FrameworkElement? mark = null,
+        FrameworkElement? badge = null, string? sub = null, string? tip = null)
     {
         var row = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 24) };
-        void Add(FrameworkElement part, GridLength width)
+        void Add(FrameworkElement? part, GridLength width)
         {
+            if (part is null) return;
             part.VerticalAlignment = VerticalAlignment.Center;
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
             Microsoft.UI.Xaml.Controls.Grid.SetColumn(part, row.ColumnDefinitions.Count - 1);
             row.Children.Add(part);
         }
-        var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        h1.TextTrimming = TextTrimming.CharacterEllipsis;
-        h1.IsTextTrimmedChanged += (_, _) => Tip();
-        Tip();
-        void Tip() => ToolTipService.SetToolTip(h1, h1.IsTextTrimmed ? Ui.TipContent(tip is null ? title : $"{title}\n{tip}") : tip is null ? null : Ui.TipContent(tip));
-
-        // The badge follows the name, so the two share the column that gives way.
-        var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
-        name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        name.Children.Add(h1);
-        if (badge is not null)
+        static TextBlock Whole(TextBlock text, string? tip)
         {
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            Microsoft.UI.Xaml.Controls.Grid.SetColumn(badge, 1);
-            name.Children.Add(badge);
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.IsTextTrimmedChanged += (_, _) => Tip();
+            Tip();
+            return text;
+            void Tip() => ToolTipService.SetToolTip(text, text.IsTextTrimmed ? Ui.TipContent(tip is null ? text.Text : $"{text.Text}\n{tip}") : tip is null ? null : Ui.TipContent(tip));
         }
-        Add(BackButton(backTo, goBack), GridLength.Auto);
+        var h1 = Whole(Ui.Text(title, TextStyle.H1, 600, spacing: -0.02), tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var line = Whole(Ui.Text(sub ?? "", TextStyle.Small, 400, OnyxTheme.TextDimBrush), null);
+        // On the name's baseline rather than its middle.
+        line.Margin = new Thickness(4, 13, 0, 0);
+        Add(back, GridLength.Auto);
         Add(mark, GridLength.Auto);
-        Add(name, new GridLength(1, GridUnitType.Star));
+        Add(h1, GridLength.Auto);
+        Add(badge, GridLength.Auto);
+        Add(line, new GridLength(1, GridUnitType.Star));
         Add(action, GridLength.Auto);
+        row.SizeChanged += (_, e) =>
+        {
+            var others = row.Children.Where(c => c != h1 && c != line).Sum(c => c.DesiredSize.Width);
+            var gaps = row.ColumnSpacing * (row.ColumnDefinitions.Count - 1);
+            h1.MaxWidth = Math.Max(80, e.NewSize.Width - others - gaps - (sub is null ? 0 : 60));
+        };
         return row;
     }
 
