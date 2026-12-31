@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The second elevated piece, optional: which programs write to and read
+         from the drives, from Windows' own disk trace. Run by the "NAND Watch
+         App Tracer" task as SYSTEM, from %ProgramFiles%\NAND Watch App Tracer\,
+         for as long as the PC is on. It references no other project and no
+         package: the less an elevated process loads, the less there is to trust. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>NandWatch.AppTracer</RootNamespace>
+    <AssemblyName>NandWatchAppTracer</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Not compressed: a compressed file is unpacked into this process's own
+         memory, which it would hold all day. Trimmed instead. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- No startup hooks, whatever the environment says (see the RST reader). -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- It stays resident: a small heap matters more than speed. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+</Project>

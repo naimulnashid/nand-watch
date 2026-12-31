@@ -31,6 +31,22 @@ public static class LiveFolder
         return @"Local\NandWatch.Collector-" + Convert.ToHexString(hash, 0, 8);
     }
 
+    /// <summary>One change to the history from the app, after any collection that is writing. Throws when it cannot be written.</summary>
+    public static T Write<T>(string dataDir, bool allowSystemDrive, Func<SqliteConnection, T> change)
+    {
+        using var mutex = new Mutex(false, MutexName(dataDir));
+        bool owned;
+        try { owned = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
+        catch (AbandonedMutexException) { owned = true; }
+        if (!owned) throw new IOException("The drives are being read. Try again in a moment.");
+        try
+        {
+            using var conn = Open(dataDir, allowSystemDrive);
+            return change(conn);
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
     /// <summary>The working database, opened for writing, restored from the backup if it is gone.</summary>
     public static SqliteConnection Open(string dataDir, bool allowSystemDrive = false, Action<string>? log = null)
     {

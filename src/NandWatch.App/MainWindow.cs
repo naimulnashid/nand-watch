@@ -302,6 +302,18 @@ public sealed class MainWindow : Window
         };
         Root.KeyboardAccelerators.Add(altLeft);
 
+        // "/" and Ctrl+F go to the page's search box, where it has one (Apps):
+        // Data Usage's. "/" by the character, not the key, so it works on any
+        // layout, and never while a field has focus.
+        Root.CharacterReceived += (_, e) =>
+        {
+            if (e.Character != '/' || FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox) return;
+            if (_page?.FocusSearch() == true) e.Handled = true;
+        };
+        var find = new KeyboardAccelerator { Key = global::Windows.System.VirtualKey.F, Modifiers = global::Windows.System.VirtualKeyModifiers.Control };
+        find.Invoked += (_, e) => e.Handled = _page?.FocusSearch() == true;
+        Root.KeyboardAccelerators.Add(find);
+
         // Page zoom, with a browser's keys: Ctrl with =/+ (and Shift, which "+"
         // needs on most layouts), the numpad's + and -, and 0 to reset.
         const global::Windows.System.VirtualKey Plus = (global::Windows.System.VirtualKey)0xBB, Minus = (global::Windows.System.VirtualKey)0xBD;
@@ -354,7 +366,7 @@ public sealed class MainWindow : Window
     private OnyxTopBar BuildTopBar()
     {
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var (kind, label) in new[] { (PageKind.Overview, "Overview"), (PageKind.Events, "Events"), (PageKind.Sync, "Sync Status") })
+        foreach (var (kind, label) in new[] { (PageKind.Overview, "Overview"), (PageKind.Apps, "Apps"), (PageKind.Events, "Events"), (PageKind.Sync, "Sync Status") })
         {
             var target = kind;
             _tabs[kind] = OnyxTopBar.Tab(label, () => Navigate(new Route(target)));
@@ -538,6 +550,8 @@ public sealed class MainWindow : Window
     private IPage Create(Route route) => route.Kind switch
     {
         PageKind.Sync => new SyncPage(_ctx),
+        PageKind.Apps => new AppsPage(_ctx),
+        PageKind.App => new AppPage(_ctx, route.App ?? ""),
         PageKind.Events => new EventsPage(_ctx),
         PageKind.Drive => new DrivePage(_ctx, route.DriveId ?? 0),
         _ => new OverviewPage(_ctx),
@@ -628,8 +642,8 @@ public sealed class MainWindow : Window
         Title = "NAND Watch";
         foreach (var (kind, tab) in _tabs)
         {
-            // A drive's page belongs to the Overview it opens from.
-            var active = kind == (_route.Kind == PageKind.Drive ? PageKind.Overview : _route.Kind);
+            // A drive's page belongs to the Overview it opens from, and an app's to Apps.
+            var active = kind == _route.Kind switch { PageKind.Drive => PageKind.Overview, PageKind.App => PageKind.Apps, var own => own };
             OnyxTopBar.Mark(tab, active);
         }
     }
@@ -640,7 +654,7 @@ public sealed class MainWindow : Window
 
     /// <summary>
     /// Development only: <c>NANDWATCH_DEBUG_VIEW=page,scroll</c> (a drive's
-    /// page is <c>drive,id,scroll</c>) opens a
+    /// page is <c>drive,id,scroll</c>, an app's <c>app,key,scroll</c>) opens a
     /// page at a scroll offset once its data is in, so scripts\Capture-Window.ps1
     /// can photograph any section. <c>NANDWATCH_DEBUG_FULLPAGE=width</c> then
     /// grows the window to the page's whole height for a full-page capture.
@@ -650,7 +664,8 @@ public sealed class MainWindow : Window
         if (_debugApplied || Environment.GetEnvironmentVariable("NANDWATCH_DEBUG_VIEW") is not { Length: > 0 } spec) return;
         var parts = spec.Split(',');
         var kind = Enum.TryParse<PageKind>(parts[0], true, out var k) ? k : PageKind.Overview;
-        var target = new Route(kind, kind == PageKind.Drive && parts.Length > 2 && long.TryParse(parts[1], out var id) ? id : null);
+        var target = new Route(kind, kind == PageKind.Drive && parts.Length > 2 && long.TryParse(parts[1], out var id) ? id : null,
+            kind == PageKind.App && parts.Length > 2 ? parts[1] : null);
         if (_route != target)
         {
             Navigate(target);

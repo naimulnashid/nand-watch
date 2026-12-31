@@ -32,6 +32,10 @@
      Intel RST will not pass on to a standard user. Check it first: run the
      published reader once from an elevated terminal and compare
      `nandwatch rst-show` with HWiNFO64 (see the README).
+  6. Only with -AppTracer: publishes the app tracer and, behind ONE UAC
+     prompt, installs it under %ProgramFiles%\NAND Watch App Tracer with its
+     task (scripts\Register-AppTracer.ps1). It runs all the time as SYSTEM and
+     keeps what each app writes to and reads from each drive.
 
   Re-running updates the installed copy and re-registers the task. After a
   Windows reset, re-running it with -DataDir at the same folder is the whole
@@ -46,6 +50,8 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -RstReader
 .EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -AppTracer
+.EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 #>
 param(
@@ -53,7 +59,8 @@ param(
   [switch]$Uninstall,
   [switch]$RemoveData,
   [switch]$SkipTasks,
-  [switch]$RstReader
+  [switch]$RstReader,
+  [switch]$AppTracer
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'InstallSwap.ps1')
@@ -215,27 +222,37 @@ if (-not $SkipTasks) {
   else { Write-Host "No collector log yet. Check with: & '$cli' stats" -ForegroundColor Yellow }
 }
 
-# ---- 5. The RST reader, only when asked: the one elevated piece -----------------
-if ($RstReader) {
+# ---- 5. The two elevated pieces, each only when asked ---------------------------
+# Publishes the piece (a release zip has it already), then has its own script
+# install it, elevated: that script checks the file against the hash taken here.
+function Install-Elevated([string]$what, [string]$folder, [string]$project, [string]$exeName, [string]$script) {
   if ($packaged) {
-    $rstStaging = Join-Path $PSScriptRoot 'rst'
-    Get-ChildItem $rstStaging -Recurse -File | Unblock-File
+    $built = Join-Path $PSScriptRoot $folder
+    if (Test-Path $built) { Get-ChildItem $built -Recurse -File | Unblock-File }
   } else {
-    $rstStaging = Join-Path $root 'publish\RstReader'
-    if (Test-Path $rstStaging) { Remove-Item $rstStaging -Recurse -Force }
-    Write-Host 'Publishing the RST reader...'
-    Invoke-Native 'dotnet' @('publish', (Join-Path $root 'src\NandWatch.RstReader\NandWatch.RstReader.csproj'), '-c', 'Release', '-o', $rstStaging, '--nologo', '-v', 'q')
+    $built = Join-Path $root "publish\$project"
+    if (Test-Path $built) { Remove-Item $built -Recurse -Force }
+    Write-Host "Publishing the $what..."
+    Invoke-Native 'dotnet' @('publish', (Join-Path $root "src\NandWatch.$project\NandWatch.$project.csproj"), '-c', 'Release', '-o', $built, '--nologo', '-v', 'q')
   }
-  $rstExe = Join-Path $rstStaging 'NandWatchRstReader.exe'
-  if (-not (Test-Path $rstExe)) { throw "There is no NandWatchRstReader.exe in $rstStaging." }
-  $hash = (Get-FileHash -LiteralPath $rstExe -Algorithm SHA256).Hash
+  $exe = Join-Path $built $exeName
+  if (-not (Test-Path $exe)) { throw "There is no $exeName in $built." }
+  $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  $elevated = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'Register-RstReader.ps1')`"",
-    '-Source', "`"$rstStaging`"", '-ExpectedHash', $hash, '-UserSid', $sid)
-  Write-Host 'Installing the RST reader under Program Files: Windows will ask for administrator approval.'
+  $elevated = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot $script)`"",
+    '-Source', "`"$built`"", '-ExpectedHash', $hash, '-UserSid', $sid)
+  Write-Host "Installing the $what under Program Files: Windows will ask for administrator approval."
   $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $elevated -Wait -PassThru
-  if ($p.ExitCode -ne 0) { throw "Installing the RST reader failed (exit $($p.ExitCode)). The rest of NAND Watch is installed and works without it." }
+  if ($p.ExitCode -ne 0) { throw "Installing the $what failed (exit $($p.ExitCode)). The rest of NAND Watch is installed and works without it." }
+}
+if ($RstReader) {
+  Install-Elevated 'RST reader' 'rst' 'RstReader' 'NandWatchRstReader.exe' 'Register-RstReader.ps1'
   Write-Host 'The RST reader is installed. Its first read lands at the next collection, or press Sync now in the app.' -ForegroundColor Green
+}
+
+if ($AppTracer) {
+  Install-Elevated 'app tracer' 'tracer' 'AppTracer' 'NandWatchAppTracer.exe' 'Register-AppTracer.ps1'
+  Write-Host 'The app tracer is installed and running. Its first totals land at the next collection.' -ForegroundColor Green
 }
 
 Write-Host ("Installed to {0} ({1:N0} MB), with a Start menu shortcut and an Installed apps entry. The command line is {2}." -f $target, ($bytes / 1MB), $cli) -ForegroundColor Green

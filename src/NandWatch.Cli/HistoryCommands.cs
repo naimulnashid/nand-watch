@@ -1,8 +1,10 @@
 using System.Globalization;
 using NandWatch.Core;
+using NandWatch.Core.Apps;
 using NandWatch.Core.Data;
 using NandWatch.Core.Nvme;
 using NandWatch.Core.Query;
+using NandWatch.Core.View;
 using NandWatch.Windows.Collect;
 using NandWatch.Windows.Probe;
 
@@ -51,6 +53,31 @@ internal static class HistoryCommands
         Console.WriteLine($"Database         {to} (every row matches)");
         Console.WriteLine($"Old copy         {from}");
         Console.WriteLine("The old copy is no longer used. Delete it once the next collection has run.");
+        return 0;
+    }
+
+    public static int Apps(string[] args)
+    {
+        var dataDir = AppPaths.DataDir ?? throw new InvalidOperationException($"No data folder is set. Run scripts\\Install.ps1, or set {AppPaths.DataDirVariable}.");
+        var path = AppPaths.DatabasePath(dataDir);
+        if (!File.Exists(path)) throw new InvalidOperationException($"No history yet at {path}. Run: nandwatch collect");
+        var count = Program.Arg(args, "count") is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 20;
+        using var conn = HealthDb.OpenRead(path);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        if (AppHistory.First(conn) is not { } first)
+        {
+            Console.WriteLine("No apps recorded. The app tracer does that: Install.ps1 -AppTracer.");
+            return 0;
+        }
+        var from = Program.Arg(args, "days") is { } d ? today.AddDays(1 - int.Parse(d, CultureInfo.InvariantCulture)) : first;
+        var traced = AppHistory.Drives(conn);
+        foreach (var drive in HealthQueries.Drives(conn).Where(x => traced.Contains(x.Id)))
+        {
+            var apps = AppHistory.Over(conn, drive.Id, from, today);
+            Console.WriteLine($"{drive.Title}, {from:yyyy-MM-dd} to {today:yyyy-MM-dd}: {apps.Count} apps, {Format.BytesText(apps.Sum(a => a.Written))} written, {Format.BytesText(apps.Sum(a => a.Read))} read");
+            foreach (var a in apps.OrderByDescending(a => a.Written).Take(count))
+                Console.WriteLine($"  {Format.BytesText(a.Written),10} W {Format.BytesText(a.Read),10} R  {a.Name}");
+        }
         return 0;
     }
 

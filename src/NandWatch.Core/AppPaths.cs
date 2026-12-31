@@ -49,6 +49,15 @@ public static class AppPaths
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NAND Watch", "rst", "rst-health.json");
 
     /// <summary>
+    /// Where the elevated app tracer keeps its days, again a folder only
+    /// administrators can write (scripts\Register-AppTracer.ps1 makes it).
+    /// NANDWATCH_APPS_DIR points elsewhere, for tests and demos.
+    /// </summary>
+    public static string AppDays => Environment.GetEnvironmentVariable("NANDWATCH_APPS_DIR") is { Length: > 0 } dir
+        ? Path.GetFullPath(dir)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NAND Watch App Tracer", "days");
+
+    /// <summary>
     /// The working database. In <c>live\</c> unless <c>nandwatch move-live</c>
     /// put it elsewhere; throws an IOException when the setting cannot be read.
     /// </summary>

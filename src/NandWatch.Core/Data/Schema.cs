@@ -22,7 +22,7 @@ namespace NandWatch.Core.Data;
 /// </remarks>
 public static class Schema
 {
-    public const int Version = 3;
+    public const int Version = 5;
 
     public const string Sql = """
         PRAGMA journal_mode = WAL;
@@ -180,5 +180,35 @@ public static class Schema
           UNIQUE (provider, record_id, utc)
         );
         CREATE INDEX IF NOT EXISTS idx_events_utc ON events(utc);
+
+        -- Version 4. What each program wrote to and read from each drive, by
+        -- local day, from the optional app tracer. identity is what the tracer
+        -- called it (exe:path, svc:name, sys:windows); names are worked out
+        -- when shown, so a better rule corrects the whole history. product is
+        -- how the file spells its own name, read once, while it is on the PC.
+        CREATE TABLE IF NOT EXISTS apps (
+          id       INTEGER PRIMARY KEY,
+          identity TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          product  TEXT
+        );
+        CREATE TABLE IF NOT EXISTS app_days (
+          drive_id   INTEGER NOT NULL REFERENCES drives(id),
+          local_date TEXT    NOT NULL,
+          app_id     INTEGER NOT NULL REFERENCES apps(id),
+          written    INTEGER NOT NULL,
+          read       INTEGER NOT NULL,
+          PRIMARY KEY (drive_id, local_date, app_id)
+        ) WITHOUT ROWID;
+
+        -- Version 5. What the owner set for an app, by the key its programs
+        -- share. merged_into is another app's key; its rows are then counted
+        -- there. A row with nothing set is not kept.
+        CREATE TABLE IF NOT EXISTS app_settings (
+          key         TEXT PRIMARY KEY,
+          name        TEXT,
+          color       TEXT,
+          hidden      INTEGER NOT NULL DEFAULT 0,
+          merged_into TEXT
+        );
         """;
 }

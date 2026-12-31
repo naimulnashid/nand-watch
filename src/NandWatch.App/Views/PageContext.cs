@@ -6,14 +6,18 @@ namespace NandWatch.App.Views;
 public enum PageKind
 {
     Overview,
+    Apps,
     Events,
     Sync,
 
     /// <summary>One drive's charts, reached from its panel on the Overview.</summary>
     Drive,
+
+    /// <summary>One app's days and programs, reached from its name on Apps.</summary>
+    App,
 }
 
-public sealed record Route(PageKind Kind, long? DriveId = null);
+public sealed record Route(PageKind Kind, long? DriveId = null, string? App = null);
 
 /// <summary>What every page needs from the shell.</summary>
 public sealed class PageContext
@@ -28,6 +32,9 @@ public sealed class PageContext
     public required Func<Task> SyncNow { get; init; }
 
     public required Window Window { get; init; }
+
+    /// <summary>What Apps is showing, kept while the window is open: back from an app, the list is as it was left.</summary>
+    public AppsFilter AppsFilter { get; } = new();
 }
 
 /// <summary>
@@ -50,4 +57,7 @@ public interface IPage
 
     /// <summary>Where the page's "←" link and the Backspace key go; null for a top-level page.</summary>
     Route? Back => null;
+
+    /// <summary>Puts the keyboard in the page's search box ("/" or Ctrl+F); false when it has none.</summary>
+    bool FocusSearch() => false;
 }

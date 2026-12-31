@@ -28,6 +28,9 @@ public sealed class UiSettings
     /// <summary>Closing the window leaves the app in the tray. Off by default (the owner's decision): nothing needs to stay resident.</summary>
     public bool CloseToTray { get; set; }
 
+    /// <summary>How the Apps page lists them: "table" or "grid".</summary>
+    public string AppsView { get; set; } = "table";
+
     /// <summary>The last good run a stall was already announced for, so a stall is announced once.</summary>
     public DateTimeOffset? NotifiedStallSince { get; set; }
 

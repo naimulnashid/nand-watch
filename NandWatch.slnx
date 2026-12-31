@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/NandWatch.App/NandWatch.App.csproj" />
+    <Project Path="src/NandWatch.AppTracer/NandWatch.AppTracer.csproj" />
     <Project Path="src/NandWatch.Cli/NandWatch.Cli.csproj" />
     <Project Path="src/NandWatch.Collector/NandWatch.Collector.csproj" />
     <Project Path="src/NandWatch.Core/NandWatch.Core.csproj" />

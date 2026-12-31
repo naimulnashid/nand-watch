@@ -20,6 +20,9 @@
     <!-- The RST reader's request builder is pure byte layout: compiled here
          too, so its bytes are pinned by a test on any OS. -->
     <Compile Include="..\..\src\NandWatch.RstReader\RstRequest.cs" Link="Linked\RstRequest.cs" />
+    <!-- The app tracer's event layouts and its sums, plain code too. -->
+    <Compile Include="..\..\src\NandWatch.AppTracer\KernelEvents.cs" Link="Linked\KernelEvents.cs" />
+    <Compile Include="..\..\src\NandWatch.AppTracer\Tally.cs" Link="Linked\Tally.cs" />
     <!-- The colours the app paints, Onyx's generated palette: plain
          System.Drawing, so it compiles here and is held to Onyx's tokens. -->
     <Compile Include="..\..\src\NandWatch.App\Theme\OnyxPalette.cs" Link="Linked\OnyxPalette.cs" />

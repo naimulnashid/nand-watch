@@ -1,3 +1,4 @@
+using NandWatch.Core.Apps;
 using NandWatch.Core.Nvme;
 using NandWatch.Core.View;
 
@@ -35,7 +36,9 @@ public static class HeavyUse
 
     /// <param name="points">The counter's readings since <see cref="Window"/> ago, the new one last.</param>
     /// <param name="interval">The drive's expected gap between readings (<see cref="HealthQueries.HealthInterval"/>).</param>
-    public static Alert? Check(string drive, IReadOnlyList<CounterPoint> points, bool reads, TimeSpan interval)
+    /// <param name="apps">What each app did on this drive between two days, when the app tracer is installed.</param>
+    public static Alert? Check(string drive, IReadOnlyList<CounterPoint> points, bool reads, TimeSpan interval,
+        Func<DateOnly, DateOnly, IReadOnlyList<AppUse>>? apps = null)
     {
         if (points.Count < 2) return null;
         var day = points[^1].LocalDate;
@@ -53,9 +56,29 @@ public static class HeavyUse
         var line = Math.Max(FloorBytes, median * (reads ? ReadFactor : WriteFactor));
         if (total < line || total - grew >= line) return null;
 
-        var when = interval > WriteHistory.ShortInterval ? $"in the day to {Format.DayShort(day)}" : "today";
+        // A drive read once a day has a day that began the day before.
+        var daily = interval > WriteHistory.ShortInterval;
+        var who = Most(apps?.Invoke(daily ? day.AddDays(-1) : day, day) ?? [], reads, total);
+        var when = daily ? $"in the day to {Format.DayShort(day)}" : "today";
         return new Alert(reads ? "heavy-reads" : "heavy-writes", AlertLevel.Warning,
             $"{drive}: {Format.BytesText(total)} {(reads ? "read" : "written")} {when}",
-            $"Its usual day is {Format.BytesText(median)}. If you did not expect it, Task Manager's Disk column shows what is using the drive now.");
+            $"Its usual day is {Format.BytesText(median)}. " + (who is null
+                ? "If you did not expect it, Task Manager's Disk column shows what is using the drive now."
+                : $"Most of it: {who}. See Apps."));
+    }
+
+    /// <summary>
+    /// The one or two apps behind a heavy day, or null when the tracer saw too
+    /// little of it to say (it was installed that day, or was not running).
+    /// </summary>
+    internal static string? Most(IReadOnlyList<AppUse> apps, bool reads, double total)
+    {
+        long Of(AppUse a) => reads ? a.Read : a.Written;
+        var seen = apps.Sum(Of);
+        if (seen < total / 2) return null;
+        var top = apps.OrderByDescending(Of).Take(2).ToList();
+        if (top.Count == 2 && Of(top[1]) < seen / 5.0) top.RemoveAt(1);
+        // Two that are not most of it between them are not an answer.
+        return top.Sum(Of) < seen / 2.0 ? null : string.Join(" and ", top.Select(a => a.Name));
     }
 }

@@ -40,6 +40,26 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 </details>
 
 <details>
+<summary><b>Apps</b>: what each app wrote to and read from each drive, with the optional app tracer</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/apps-light.webp">
+  <img src="docs/screenshots/apps.webp" alt="The Apps page on invented data: a search box with drive and range menus, a ranking of the ten apps that wrote most, a stacked chart of each day by app, and a table of nineteen apps with bytes written, bytes read and days active.">
+</picture>
+
+</details>
+
+<details>
+<summary><b>An app's page</b>: what it wrote and read by day, and the programs counted as it</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-light.webp">
+  <img src="docs/screenshots/app.webp" alt="One app's page on invented data: cards for bytes written and read, in all and per active day, a line of bytes written per day, a heat map of its days, and the table of programs counted as it.">
+</picture>
+
+</details>
+
+<details>
 <summary><b>Events</b>: Windows' storage warnings and errors by disk, and unsafe shutdowns by day</summary>
 
 <picture>
@@ -77,11 +97,16 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 - **Your own name and rating** for any drive, set on its page: for a model the
   app has no endurance rating for, or a drive you want to call something else.
 - **Free space** of every volume, as a ring that turns amber below 10% free.
+- **What each app writes and reads**, per drive and per day, if you install the
+  optional [app tracer](#apps): the ten that did most, each day by app, then all
+  of them as a table or a grid of cards. Every app has a page of its own, where
+  you can rename, recolour, hide or merge it.
 - **Notifications** when a drive's health changes for the worse (a critical
   warning, spare running out, media errors, overheating, wear passing 80, 90
   and 100%), when it writes or reads far more in a day than it usually does, or
   when collection fails, from the hourly task itself: nothing needs to stay
-  running. Each problem is announced once, and every alert is kept.
+  running. Each problem is announced once, and every alert is kept. With the app
+  tracer, a heavy day's notification names the apps behind it.
 - **Events**: storage warnings and errors from Windows' System log, grouped
   by disk, and unsafe shutdowns by day, Windows' record beside each drive's
   own count. Copied every hour, so they outlive the log.
@@ -123,7 +148,8 @@ Either way it installs the app and the collector into
 `%LOCALAPPDATA%\Programs\NAND Watch` and the command line into its `cli`
 subfolder, adds **NAND Watch** to the Start menu and to Settings > Apps >
 Installed apps, sets the data folder, registers the hourly task and runs a
-first collection. No administrator approval is needed.
+first collection. No administrator approval is needed, except for the two
+optional parts: [Intel RST](#intel-rst) and [Apps](#apps).
 
 **Keep the data folder off the Windows drive**, ideally in a folder a cloud
 client backs up: that is what makes the history survive a reset. The default
@@ -189,6 +215,7 @@ $nw = "$env:LOCALAPPDATA\Programs\NAND Watch\cli\nandwatch.exe"
 & $nw move-live D:\NandWatchLive   # keep the working database there; --default puts it back
 & $nw read               # decode every drive's health log now
 & $nw probe              # how each drive can be read on this PC
+& $nw apps --days 7      # what each app wrote and read, from the app tracer
 & $nw alerts             # the alerts raised, newest first
 & $nw notify-test        # show one sample notification
 & $nw rst-show           # decode the Intel RST reader's latest report
@@ -210,9 +237,9 @@ $env:NANDWATCH_LOCAL_DIR = "$env:TEMP\nandwatch-demo\local"
 
 Behind Intel RST (VMD), Windows passes some drives' health log on to a
 standard account and refuses others. For those, an optional reader asks RST
-directly, once a day. It is the only part of NAND Watch that runs with
-administrator rights, so it is installed only when asked for, and it sends
-each drive one command: Get Log Page for the health log.
+directly, once a day. It runs with administrator rights, so it is installed
+only when asked for, and it sends each drive one command: Get Log Page for the
+health log.
 
 Check what it reads first. In a release, the reader is
 `rst\NandWatchRstReader.exe`; from a clone, build it as yourself (building
@@ -237,6 +264,22 @@ administrator approval). It goes under `%ProgramFiles%\NAND Watch`, runs as
 SYSTEM daily at 12:37, and **Sync now** runs it too. Uninstalling removes it,
 with one more approval.
 
+### Apps
+
+A drive counts its bytes, not whose they were. Windows does know, through its
+disk trace, which only an administrator may listen to. The optional app tracer
+does that: run the installer again with `-AppTracer` (one administrator
+approval). It goes under `%ProgramFiles%\NAND Watch App Tracer`, runs as SYSTEM
+for as long as the PC is on, and keeps one small file of totals a day, which
+the hourly collection takes in. Uninstalling removes it.
+
+- Its history starts the day it is installed.
+- **"Windows"** is what no app could be named for: the file system's own
+  records, the registry, shadow copies, the page file. Most of what Windows
+  writes on an app's behalf is given to that app.
+- An app's icon is its program's own. Choose another picture with the pencil on
+  the app's page; it is kept in a `logos` folder in the data folder.
+
 ### Why the figures can differ from other tools
 
 HWiNFO and similar tools label binary units "TBytes" (2^40 bytes). NAND Watch
@@ -255,6 +298,9 @@ flowchart LR
   R[Optional RST reader, SYSTEM, daily] -->|Get Log Page only| D
   R --> F[(Report file)]
   F --> C
+  W[Windows' disk trace] --> P[Optional app tracer, SYSTEM, always on]
+  P --> G[(One file a day)]
+  G --> C
   C --> DB[(History: SQLite)]
   DB -->|once a day| B[(Backup: one file, data folder)]
   DB --> A[NandWatch.exe, the app]
@@ -269,7 +315,8 @@ flowchart LR
   collector.
 - `NandWatch.exe`, the app (WinUI 3, built entirely in code);
   `NandWatchCollector.exe`, what the task runs; `nandwatch`, the command
-  line; `NandWatchRstReader.exe`, the optional reader.
+  line; `NandWatchRstReader.exe` and `NandWatchAppTracer.exe`, the two optional
+  parts that run elevated. Each references no other code.
 
 Drives are read through Windows' own storage driver: no extra driver is
 installed.
@@ -279,10 +326,11 @@ installed.
 - **Read-only.** The code can send a drive only Identify and Get Log Page
   requests, which change nothing. It never uses the pass-through interfaces
   that can send arbitrary commands, and a test fails the build if one appears.
-- **No administrator rights**: the task runs as you, unelevated. The one
-  exception is the optional Intel RST reader (above), installed only when you
-  ask, which sends a drive one command, Get Log Page, and is checked by a
-  test that fails the build if it could send anything else.
+- **No administrator rights**: the task runs as you, unelevated. The two
+  exceptions are optional and installed only when you ask. The Intel RST
+  reader sends a drive one command, Get Log Page, and is checked by a test that
+  fails the build if it could send anything else. The app tracer listens to
+  Windows' disk trace and sends a drive nothing.
 - **Registry**: per user only. Notifications need an identity
   (`HKCU\Software\Classes\AppUserModelId\NaimulNashid.NandWatch`) and a
   `nandwatch:` link that opens the app when one is clicked; the link carries
@@ -294,7 +342,9 @@ installed.
 - **What is stored**: each drive's model, firmware and Windows' identifier
   for it, its health counters, temperatures and the free space of its
   volumes, and counts of Windows' storage events (never their message text).
-  No file names, no file contents, nothing about what you use the PC for.
+  No file names, no file contents. With the app tracer, also which programs ran
+  (their paths, and services by name) and how many bytes each wrote and read a
+  day: that does say what you use the PC for. Without it, nothing here does.
 - **Serial numbers** are masked in what the command line prints. The probe's
   raw `.bin` pages and the RST reader's report hold them in full: do not
   share those publicly.

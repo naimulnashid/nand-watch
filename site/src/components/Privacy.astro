@@ -4,8 +4,8 @@ import Icon, { type IconName } from './Icon.astro';
 const tiles: { icon: IconName; title: string; text: string }[] = [
   { icon: 'eye', title: 'Only ever reads', text: 'It asks a drive who it is and how it is. The build fails if any code could send it another command.' },
   { icon: 'cloudOff', title: 'No network', text: 'No account, no telemetry, no update check. It makes no network request of any kind.' },
-  { icon: 'shield', title: 'No administrator', text: 'Not to install and not to run. The one exception is an optional reader for drives behind Intel RST.' },
-  { icon: 'fileSearch', title: 'Counters, not contents', text: "A drive's model, identifier, health and free space. Never a file name, or what is in a file." },
+  { icon: 'shield', title: 'No administrator', text: 'Not to install and not to run. The two exceptions are optional: a reader for drives behind Intel RST, and the app tracer.' },
+  { icon: 'fileSearch', title: 'Counters, not contents', text: "A drive's model, identifier, health and free space. With the app tracer, which programs ran too. Never a file's name or contents." },
 ];
 ---
 

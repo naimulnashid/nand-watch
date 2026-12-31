@@ -1,3 +1,5 @@
+using NandWatch.Core.Apps;
+using NandWatch.Core.Naming;
 using NandWatch.Core.Query;
 
 namespace NandWatch.App.Views;
@@ -30,6 +32,19 @@ public static class Placeholder
             Enumerable.Range(0, 30).Select(i => new TimePoint(now.AddDays(i - 30), 40 + i * 0.1)).ToList(),
             days, days, hours, [new VolumeSeries("C:", 500_000_000_000, space)], days, days);
     }
+
+    private static AppBook Book()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var apps = Enumerable.Range(0, 25).Select(i => new AppInfo($"{i}", $"Example app {i}", $"Example app {i}", false, null)).ToDictionary(a => a.Key);
+        return new AppBook(apps, [.. apps.Keys.SelectMany((key, i) => Enumerable.Range(0, 30).Select(day =>
+            new AppDay(key, key, $"Example app {i}", "svc:example", 1 + day % 2, today.AddDays(day - 29).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), (26 - i) * 100_000_000L, (26 - i) * 200_000_000L)))]);
+    }
+
+    public static AppsData Apps() => new([(null, "All drives"), (1, "C: Example drive")], Book(),
+        DateOnly.FromDateTime(DateTime.Now).AddDays(-29), new Dictionary<string, string>(), new Dictionary<string, AppIcon>(), true);
+
+    public static AppPageData App() => new(Book(), "3", [(1, "C: Example drive"), (2, "D: Example drive")], new Dictionary<string, string>(), new Dictionary<string, AppIcon>());
 
     public static SyncData Sync(DateTimeOffset now) => new(
         new HistorySummary(1000, 500, now.AddDays(-30), now, now),

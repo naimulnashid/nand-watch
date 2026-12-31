@@ -1,5 +1,6 @@
 using System.Globalization;
 using NandWatch.Core;
+using NandWatch.Core.Apps;
 using NandWatch.Core.Data;
 using NandWatch.Core.Nvme;
 
@@ -76,6 +77,7 @@ internal static class DemoCommand
             var cleanupDay = days - 50;
             var unsafeDays = new HashSet<int> { days - 140, days - 75, days - 9 };
 
+            // The apps start two months in, as they would for someone who installed the tracer later.
             for (var day = 0; day < days; day++)
             {
                 var date = today.AddDays(day - days + 1);
@@ -92,6 +94,7 @@ internal static class DemoCommand
                 }
                 var hours = Enumerable.Range(first, last - first + 1).ToList();
                 var targets = drives.Select(d => d.MeanGbPerDay * Math.Exp(0.45 * Gaussian(rng)) * (rng.NextDouble() < 0.05 ? 4 : 1)).ToArray();
+                var before = drives.Select(d => (d.Written, d.Read)).ToArray();
                 foreach (var d in drives) d.PowerCycles++;
                 if (unsafeDays.Contains(day)) foreach (var d in drives) d.UnsafeShutdowns++;
 
@@ -173,6 +176,9 @@ internal static class DemoCommand
                     }
                     HealthDb.FinishRun(conn, run, "ok", drives.Length, hour == first ? "ok" : null, 30 + rng.Next(40), null, at.AddMilliseconds(60));
                 }
+                if (day < days - 60) continue;
+                for (var i = 0; i < drives.Length; i++)
+                    InventApps(conn, drives[i], date, (double)(drives[i].Written - before[i].Written) * 512_000, (double)(drives[i].Read - before[i].Read) * 512_000, rng);
             }
             // Windows' side of the story (the Events page): its record of the
             // unsafe shutdowns above, missing one (power cut while asleep), and a
@@ -206,6 +212,29 @@ internal static class DemoCommand
         Console.WriteLine($"  $env:{AppPaths.DataDirVariable} = '{dataDir}'");
         Console.WriteLine($"  $env:{AppPaths.LocalDirVariable} = '{localDir}'");
         return 0;
+    }
+
+    /// <summary>Who might write and read, and how much of a day each: on the system drive, and on the other.</summary>
+    private static readonly (string Identity, double SystemWrites, double SystemReads, double OtherWrites, double OtherReads)[] DemoApps =
+    [
+        ("sys:windows", 26, 14, 12, 10), (@"exe:C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", 17, 12, 0, 0),
+        (@"exe:C:\Program Files\Google\Drive File Stream\GoogleDriveFS.exe", 8, 5, 14, 18), (@"exe:C:\Program Files\Microsoft VS Code\Code.exe", 7, 6, 3, 4),
+        ("svc:wuauserv", 7, 5, 0, 0), (@"exe:C:\Program Files\nodejs\node.exe", 5, 5, 11, 12), (@"exe:C:\ProgramData\Microsoft\Windows Defender\Platform\4.18\MsMpEng.exe", 4, 22, 1, 25),
+        (@"exe:C:\Program Files\Docker\Docker\Docker.exe", 4, 3, 0, 0), ("svc:DiagTrack", 2, 1, 0, 0), (@"exe:C:\Windows\System32\SearchIndexer.exe", 3, 4, 0, 1),
+        (@"exe:C:\Users\Example\AppData\Local\Discord\app-1.0\Discord.exe", 3, 3, 0, 0), (@"exe:C:\Program Files\qBittorrent\qbittorrent.exe", 0.2, 0.5, 34, 12),
+        (@"exe:C:\Program Files\obs-studio\bin\64bit\obs64.exe", 0.3, 1, 16, 2), (@"exe:C:\Program Files\VideoLAN\VLC\vlc.exe", 0.1, 0.5, 0.1, 9), (@"exe:C:\Windows\explorer.exe", 1.5, 3, 6, 5),
+        (@"exe:C:\Program Files\Git\cmd\git.exe", 0.6, 1, 2, 2), (@"exe:C:\Program Files\7-Zip\7zG.exe", 0.8, 1, 0.9, 0.5), ("svc:BITS", 1.4, 0.3, 0, 0),
+        (@"exe:C:\Program Files\Mozilla Firefox\firefox.exe", 2, 2, 0, 0), (@"exe:C:\Windows\System32\dllhost.exe", 0.2, 0.6, 0, 0),
+    ];
+
+    /// <summary>A day of one drive shared out among them, unevenly, adding up to what the drive counted.</summary>
+    private static void InventApps(Microsoft.Data.Sqlite.SqliteConnection conn, Drive d, DateOnly date, double written, double read, Random rng)
+    {
+        var shares = DemoApps.Select(a => (a.Identity, W: (d.Letter == "C:" ? a.SystemWrites : a.OtherWrites) * Math.Exp(0.5 * Gaussian(rng)),
+            R: (d.Letter == "C:" ? a.SystemReads : a.OtherReads) * Math.Exp(0.5 * Gaussian(rng)))).ToList();
+        var (w, r) = (shares.Sum(s => s.W), shares.Sum(s => s.R));
+        foreach (var s in shares.Where(s => s.W + s.R > 0))
+            AppHistory.Keep(conn, d.Id, date, new NandWatch.AppTracer.Row(s.Identity, (long)(written * s.W / w), (long)(read * s.R / r)), _ => null);
     }
 
     /// <summary>A standard normal draw (Box-Muller), for writes and temperatures that wander plausibly.</summary>

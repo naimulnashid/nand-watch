@@ -58,6 +58,8 @@ $env:NANDWATCH_LOCAL_DIR = Join-Path $demo 'local'
 $pages = @(
   @('overview', 'overview,0', $true),
   @('drive', 'drive,1,0', $true),
+  @('apps', 'apps,0', $true),
+  @('app', 'app,edge,0', $true),
   @('events', 'events,0', $true),
   @('sync', 'sync,0', $false)
 )

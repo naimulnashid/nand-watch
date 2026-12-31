@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using NandWatch.Core;
+using NandWatch.Core.Apps;
 using NandWatch.Core.Data;
 using NandWatch.Core.Drives;
 using NandWatch.Core.Nvme;
@@ -111,6 +112,7 @@ public static class Collector
             var failed = 0;
             using (var tx = conn.BeginTransaction())
             {
+                TakeInApps(conn, notes);   // first, so a heavy day's alert can name the apps behind it
                 foreach (var n in Enumerable.Range(0, NvmeReader.MaxDrives).Where(NvmeReader.Exists))
                 {
                     var (id, ok) = ReadDrive(conn, runId, n, now, zone, notes, alerts);
@@ -247,8 +249,20 @@ public static class Collector
     {
         var interval = HealthQueries.HealthInterval(conn, drive.Id);
         var since = at - HeavyUse.Window;
-        if (HeavyUse.Check(drive.Title, HealthQueries.Written(conn, drive.Id, since), reads: false, interval) is { } writes) yield return writes;
-        if (HeavyUse.Check(drive.Title, HealthQueries.Read(conn, drive.Id, since), reads: true, interval) is { } reads) yield return reads;
+        if (HeavyUse.Check(drive.Title, HealthQueries.Written(conn, drive.Id, since), reads: false, interval, Apps) is { } writes) yield return writes;
+        if (HeavyUse.Check(drive.Title, HealthQueries.Read(conn, drive.Id, since), reads: true, interval, Apps) is { } reads) yield return reads;
+
+        IReadOnlyList<AppUse> Apps(DateOnly from, DateOnly to) => AppHistory.Over(conn, drive.Id, from, to);
+    }
+
+    /// <summary>The app tracer's days, when it is installed. A folder that cannot be read is a note, never a failed run.</summary>
+    private static void TakeInApps(SqliteConnection conn, List<string> notes)
+    {
+        try { AppHistory.TakeIn(conn, AppPaths.AppDays); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            notes.Add($"The app tracer's days were not read: {ex.Message}");
+        }
     }
 
     private const string RstIngestedKey = "rst_ingested_utc";

@@ -22,17 +22,11 @@ public static class DriveSettings
     /// <summary>Saves both, waiting for a collection that is writing. Throws when the history cannot be written.</summary>
     public static void Save(string dataDir, bool allowSystemDrive, long driveId, string model, string? name, decimal? tbw)
     {
-        using var mutex = new Mutex(false, LiveFolder.MutexName(dataDir));
-        bool owned;
-        try { owned = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-        catch (AbandonedMutexException) { owned = true; }
-        if (!owned) throw new IOException("The drives are being read. Try again in a moment.");
-        try
+        LiveFolder.Write(dataDir, allowSystemDrive, conn =>
         {
-            using var conn = LiveFolder.Open(dataDir, allowSystemDrive);
             var (label, rated) = Own(model, name, tbw);
             HealthDb.SetDriveSettings(conn, driveId, rated, label);
-        }
-        finally { mutex.ReleaseMutex(); }
+            return true;
+        });
     }
 }

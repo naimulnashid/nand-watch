@@ -111,6 +111,12 @@ tbody tr:hover td { background: var(--row-hover); }
 /* text-faint is under 4.5:1 on the hover fill. */
 tbody tr:hover { --text-faint: var(--text-dim); }
 .badge { font: 500 var(--fs-caption) var(--font-sans); color: var(--text-dim); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; }
+/* A ranking: name, bar, figure. */
+.rank { display: grid; gap: 10px; }
+.rank-row { display: grid; grid-template-columns: 210px minmax(0, 1fr) 76px; align-items: center; gap: 12px; font-size: var(--fs-small); }
+.rank-row span { color: var(--text-dim); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-row i { display: block; height: 24px; border-radius: 0 6px 6px 0; transform-origin: left; animation: grow 800ms ease-out both; }
+.rank-row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 /* tooltip */
 .tip {
   position: fixed; z-index: 50; pointer-events: none; max-width: 300px;

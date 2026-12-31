@@ -438,6 +438,24 @@ function drawHeat(d) {
   wireHeat($('v-heat'), max, bytes);
 }
 
+/* ------------------------------------------------------------------ apps */
+
+// The demo's apps on the system drive (DemoCommand.DemoApps), as shares of its last 60 days; colours as Core/Naming/AppColors.cs.
+const APPS = [
+  ['Windows', 26, 14, '#8E7CC3'], ['Microsoft Edge', 17, 12, '#0078D7'], ['Google Drive', 8, 5, '#E8AA00'], ['VS Code', 7, 6, '#007ACC'],
+  ['System and Windows Update', 8.4, 5.3, '#0067B8'], ['Node.js', 5, 5, '#68A063'], ['Windows Defender', 4, 22, '#4CC2FF'], ['Docker', 4, 3, '#F59E0B'],
+  ['Windows Search', 3, 4, '#3FA9F5'], ['Discord', 3, 3, '#5865F2'], ['Firefox', 2, 2, '#FF7139'], ['File Explorer', 1.5, 3, '#EC4899'],
+];
+function drawApps(by) {
+  const recent = drive.days.slice(-60), at = by === 'r' ? 2 : 1;
+  const total = recent.reduce((sum, x) => sum + ((by === 'r' ? x.read : x.bytes) || 0), 0), all = APPS.reduce((sum, a) => sum + a[at], 0);
+  const top = [...APPS].sort((a, b) => b[at] - a[at]).slice(0, 10);
+  $('v-apps').innerHTML = top.map((a) => {
+    const value = bytes((total * a[at]) / all);
+    return `<div class="rank-row" data-tip="${esc(`<b>${a[0]}</b><br>${value} ${by === 'r' ? 'read' : 'written'}`)}"><span>${a[0]}</span><div><i style="width:${((a[at] / top[0][at]) * 100).toFixed(1)}%;background:${a[3]}"></i></div><b>${value}</b></div>`;
+  }).join('');
+}
+
 /* ------------------------------------------------------------------ free space and notifications */
 
 function drawRings() {
@@ -612,6 +630,7 @@ function radios(id, pick) {
   });
 }
 radios('measure-seg', (b) => { measure = b.dataset.measure; drawWrites(drive); });
+radios('apps-seg', (b) => drawApps(b.dataset.measure));
 radios('alert-seg', (b) => drawToast(b.dataset.alert));
 for (const [id, draw] of [['r-writes', drawWrites], ['r-temp', drawTemp], ['r-free', drawFree]]) $(id).addEventListener('change', () => draw(drive));
 
@@ -655,7 +674,7 @@ function wireTooltip() {
 }
 
 wireTooltip();
-drawDrive(); drawRings(); drawToast('media'); drawTray(); drawStorage(); drawShutdowns(); drawSync(); drawRuns(); drawCli();
+drawDrive(); drawRings(); drawApps('w'); drawToast('media'); drawTray(); drawStorage(); drawShutdowns(); drawSync(); drawRuns(); drawCli();
 
 // The charts are drawn to the pixel, so a new width needs a new drawing.
 const gallery = $('gallery');

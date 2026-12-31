@@ -50,10 +50,14 @@ if ($PSCommandPath -and $PSCommandPath.StartsWith($target, [StringComparison]::O
 }
 
 try {
-  # The RST reader is under Program Files and runs as SYSTEM: removing it needs
-  # one UAC prompt, and only when it was installed (Install.ps1 -RstReader).
-  $rstTask = 'NAND Watch RST Reader'
-  if (Get-ScheduledTask -TaskName $rstTask -ErrorAction SilentlyContinue) {
+  # The RST reader and the app tracer are under Program Files and run as
+  # SYSTEM: removing them needs one UAC prompt, for both, and only when one was
+  # installed (Install.ps1 -RstReader, -AppTracer). Each has folders named here.
+  $elevated = @(@{ Task = 'NAND Watch RST Reader'; Folder = 'NAND Watch' }, @{ Task = 'NAND Watch App Tracer'; Folder = 'NAND Watch App Tracer' } |
+    Where-Object { Get-ScheduledTask -TaskName $_.Task -ErrorAction SilentlyContinue })
+  if ($elevated) {
+    $tasks = ($elevated | ForEach-Object { "'$($_.Task)'" }) -join ', '
+    $folders = ($elevated | ForEach-Object { "'$($_.Folder)'" }) -join ', '
     # The elevated step is given whole here, never as a script file: this
     # folder is the user's, so a file in it could be changed before the prompt.
     # It removes only folders Administrators or SYSTEM own, with rd, which
@@ -61,8 +65,11 @@ try {
     # module does not load when PowerShell 7 started this.
     $remove = @(
       "`$ErrorActionPreference = 'Stop';",
-      "Unregister-ScheduledTask -TaskName '$rstTask' -Confirm:`$false;",
-      "foreach (`$dir in (Join-Path `$env:ProgramFiles 'NAND Watch'), (Join-Path `$env:ProgramData 'NAND Watch')) {",
+      "foreach (`$task in $tasks) { Stop-ScheduledTask -TaskName `$task; Unregister-ScheduledTask -TaskName `$task -Confirm:`$false };",
+      "Start-Sleep -Seconds 2;",
+      # The trace outlives the program that asked for it, until the PC restarts.
+      "if ($tasks -contains 'NAND Watch App Tracer') { & logman.exe stop 'NAND Watch App Tracer' -ets | Out-Null };",
+      "foreach (`$dir in ($folders | ForEach-Object { (Join-Path `$env:ProgramFiles `$_), (Join-Path `$env:ProgramData `$_) })) {",
       "  if (-not (Test-Path -LiteralPath `$dir)) { continue };",
       "  if ([IO.Directory]::GetAccessControl(`$dir).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin 'S-1-5-32-544', 'S-1-5-18') { continue };",
       "  & cmd.exe /d /c rd /s /q `$dir;",
@@ -70,9 +77,9 @@ try {
       "};",
       "exit 0"
     ) -join ' '
-    Write-Host 'Removing the RST reader from Program Files: Windows will ask for administrator approval.'
+    Write-Host "Removing $tasks from Program Files: Windows will ask for administrator approval."
     $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$remove`"")
-    if ($p.ExitCode -ne 0) { Write-Host "The RST reader was not removed (exit $($p.ExitCode)); remove the '$rstTask' task and $env:ProgramFiles\NAND Watch by hand." -ForegroundColor Yellow }
+    if ($p.ExitCode -ne 0) { Write-Host "Not removed (exit $($p.ExitCode)). By hand: the tasks $tasks, and the folders $folders in $env:ProgramFiles and $env:ProgramData." -ForegroundColor Yellow }
   }
   if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false

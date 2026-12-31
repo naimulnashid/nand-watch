@@ -4,6 +4,7 @@ using NandWatch.App.Controls;
 using NandWatch.App.State;
 using NandWatch.App.Theme;
 using NandWatch.Core;
+using NandWatch.Core.Apps;
 using NandWatch.Core.Data;
 using NandWatch.Core.Drives;
 using NandWatch.Core.Query;
@@ -15,7 +16,7 @@ namespace NandWatch.App.Views;
 /// <param name="Task">The hourly task as Task Scheduler sees it; null when it could not be asked.</param>
 public sealed record SyncData(HistorySummary Summary, IReadOnlyList<RunRow> Runs, IReadOnlyList<RefusalRow> Refusals, string DataDir,
     TaskInfo? Task = null, IReadOnlyList<AlertRow>? Alerts = null, TaskInfo? RstTask = null, DateTimeOffset? RstReport = null,
-    int RunTotal = 0, int AlertTotal = 0);
+    int RunTotal = 0, int AlertTotal = 0, TaskInfo? AppTask = null, DateTimeOffset? AppsSaved = null);
 
 /// <summary>
 /// Whether collection is actually running: the last good run, the next, the
@@ -45,7 +46,8 @@ public sealed class SyncPage(PageContext ctx) : IPage
         _alertsPage = Pages.Clamp(_alertsPage, Pages.Count(alertTotal));
         _data = new SyncData(HealthQueries.Summary(conn), PageOfRuns(conn), HealthQueries.Refusals(conn), ctx.State.DataDir!,
             CollectorTask.Query(), HealthQueries.Alerts(conn, Pages.PageSize, (_alertsPage - 1) * Pages.PageSize), CollectorTask.Query(CollectorTask.RstReaderName), RstReportTime(),
-            runTotal, alertTotal);
+            runTotal, alertTotal, CollectorTask.Query(CollectorTask.AppTracerName),
+            HealthDb.GetMeta(conn, AppHistory.SavedKey) is { Length: > 0 } saved ? HealthDb.ParseIso(saved) : null);
     }
 
     /// <summary>
@@ -134,6 +136,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             _runsSort == Newest ? PageOrder.Time : PageOrder.Rank)));
         if (d.RstTask is { Exists: true } || d.Refusals.Any(r => r.Request == Windows.Collect.Collector.HealthRequest))
             page.Children.Add(RstPanel(d, zone));
+        if (d.AppTask is { Exists: true }) page.Children.Add(TracerPanel(d.AppTask, d.AppsSaved, zone));
         if (d.Refusals.Count > 0)
             page.Children.Add(Ui.Panel("Requests a drive refused", null, null, RefusalsTable(d.Refusals, zone)));
         page.Children.Add(Ui.Panel("Where things are", null, null, Places(d.DataDir)));
@@ -168,6 +171,17 @@ public sealed class SyncPage(PageContext ctx) : IPage
         }.OfType<string>())
             body.Children.Add(Ui.Text(line, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
         return Ui.Panel("Intel RST reader", null, null, body);
+    }
+
+    /// <summary>The optional app tracer, once installed. It never stops while the PC is on, so one that has is said in amber.</summary>
+    private Border TracerPanel(TaskInfo task, DateTimeOffset? saved, TimeZoneInfo zone)
+    {
+        var body = new StackPanel { Spacing = 10 };
+        void Line(string text, bool warn = false) => body.Children.Add(Ui.Text(text, TextStyle.Small, 400, warn ? OnyxTheme.WarningBrush : OnyxTheme.TextDimBrush, wrap: true));
+        if (task.Running) Line("Task: running, as SYSTEM");
+        else Line(task.Enabled ? $"Task: not running{(task.LastResult is 0 or 0x41301 ? "" : $", result 0x{task.LastResult:X}")}. It starts again within the hour." : "Task: disabled in Task Scheduler. No app is recorded.", warn: true);
+        Line($"Newest totals taken in: {(saved is { } s ? Format.When(s, _now, zone) : "none yet")}");
+        return Ui.Panel("App tracer", null, null, body);
     }
 
     private static Border Spaced(Border alert)

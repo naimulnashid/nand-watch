@@ -18,6 +18,9 @@ public static class CollectorTask
     /// <summary>The elevated RST reader's task (scripts\Register-RstReader.ps1), when it is installed.</summary>
     public const string RstReaderName = "NAND Watch RST Reader";
 
+    /// <summary>The app tracer's task (scripts\Register-AppTracer.ps1), when it is installed.</summary>
+    public const string AppTracerName = "NAND Watch App Tracer";
+
     private const int StateDisabled = 1, StateRunning = 4;
 
     /// <summary>A task's state; null when Task Scheduler itself could not be asked.</summary>

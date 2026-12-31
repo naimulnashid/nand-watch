@@ -32,6 +32,7 @@ public static class Program
                 "stats" => HistoryCommands.Stats(rest),
                 "where" => HistoryCommands.Where(),
                 "move-live" => HistoryCommands.MoveLive(rest),
+                "apps" => HistoryCommands.Apps(rest),
                 "alerts" => HistoryCommands.Alerts(rest),
                 "notify-test" => HistoryCommands.NotifyTest(),
                 "rst-show" => HistoryCommands.RstShow(rest),
@@ -93,6 +94,9 @@ public static class Program
             nandwatch move-live <folder> | --default
                 Keep the working database in another folder, such as one no sync client
                 watches, or back in the data folder. The backup stays in the data folder.
+            nandwatch apps [--days N] [--count N]
+                What each app wrote to and read from each drive over the last N days
+                (default all of them), from the app tracer; the top 20 by writes.
             nandwatch alerts [--count N]
                 The newest alerts the collector raised (default 20), newest first.
             nandwatch notify-test

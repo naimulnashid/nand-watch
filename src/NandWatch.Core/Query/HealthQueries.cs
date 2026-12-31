@@ -329,7 +329,7 @@ public static class HealthQueries
         return map;
     }
 
-    private static bool HasTable(SqliteConnection conn, string table) =>
+    internal static bool HasTable(SqliteConnection conn, string table) =>
         HealthDb.Scalar<long>(conn, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $t;", ("$t", table)) > 0;
 
     /// <summary>Every alert kept: what the alert list's pager counts.</summary>

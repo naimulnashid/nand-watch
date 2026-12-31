@@ -89,6 +89,20 @@ const alerts = [
       </article>
 
       <article class="viz">
+        <header><h3>Top 10 apps</h3><span class="where">Apps</span></header>
+        <div class="viz-bar">
+          <p>What reached the drive, and whose it was. Needs the optional app tracer.</p>
+          <div class="viz-tools">
+            <div class="switch" id="apps-seg" role="radiogroup" aria-label="What the apps are ranked by">
+              <button type="button" role="radio" aria-checked="true" data-measure="w"><Icon name="pencil" />Written</button>
+              <button type="button" role="radio" aria-checked="false" data-measure="r"><Icon name="bookOpen" />Read</button>
+            </div>
+          </div>
+        </div>
+        <div class="rank" id="v-apps"></div>
+      </article>
+
+      <article class="viz">
         <header><h3>Free space, by volume</h3><span class="where">Overview</span></header>
         <div class="rings" id="v-rings"></div>
       </article>
