@@ -5,7 +5,8 @@ namespace NandWatch.Core.Apps;
 /// <summary>
 /// The app a person knows, from what the app tracer called it. The rules are
 /// Data Usage Native's (<see cref="AppNames"/>, copied), so one app has one
-/// name in both; what is here is what only a disk trace meets.
+/// name in both; what is here, and in <see cref="DiskApps"/>, is what only a
+/// disk trace meets.
 /// </summary>
 public static class AppIdentity
 {
@@ -41,7 +42,11 @@ public static class AppIdentity
 
     public static ResolvedApp Resolve(string identity, string? product = null)
     {
-        if (identity.StartsWith(Service, StringComparison.Ordinal)) return AppNames.Resolve(identity[Service.Length..], "service");
+        if (identity.StartsWith(Service, StringComparison.Ordinal))
+        {
+            var service = AppNames.Resolve(identity[Service.Length..], "service");
+            return DiskApps.ServiceName(service.GroupKey) is { } known ? service with { DisplayName = known, MemberName = known } : service;
+        }
         if (!identity.StartsWith(Exe, StringComparison.Ordinal)) return new(Windows, "Windows", "system", Windows, "Windows");
 
         var path = identity[Exe.Length..];
@@ -50,13 +55,22 @@ public static class AppIdentity
 
         if (Named.TryGetValue(file, out var name)) return new(name, name, "path", file.ToLowerInvariant(), name);
 
+        // Its own name is kept for the app's page: Data Usage's when it has one, else the file's.
+        if (DiskApps.Of(path) is { } app)
+            return new(app.Key, app.Name, "path", file.ToLowerInvariant(), AppNames.KnownExe(file.ToLowerInvariant()) ?? Bare(file));
+
         // A Store app's folder is its package, version and all.
         var store = path.IndexOf(StoreFolder, StringComparison.OrdinalIgnoreCase);
         if (store >= 0) return AppNames.Resolve(path[(store + StoreFolder.Length)..].Split('\\')[0], "appx");
 
         // The naming rules are written for SRUM's lowercase paths; the capitals are given back by the spelling.
         var spelling = new Spelling(file, product);
-        return AppNames.Resolve(path.Contains('\\') ? path.ToLowerInvariant() : @"\" + path.ToLowerInvariant(), "path",
+        var resolved = AppNames.Resolve(path.Contains('\\') ? path.ToLowerInvariant() : @"\" + path.ToLowerInvariant(), "path",
             new Dictionary<string, Spelling> { [file.ToLowerInvariant()] = spelling });
+        // "ExampleTool.App.exe" is Example Tool: the last part is the project's, not the app's.
+        return file.EndsWith(".App.exe", StringComparison.OrdinalIgnoreCase) && resolved.DisplayName.EndsWith(" App", StringComparison.Ordinal)
+            ? resolved with { DisplayName = resolved.DisplayName[..^4] } : resolved;
     }
+
+    internal static string Bare(string file) => file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file[..^4] : file;
 }

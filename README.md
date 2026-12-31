@@ -278,6 +278,8 @@ the hourly collection takes in. Uninstalling removes it.
 - **"Windows"** is what no app could be named for: the file system's own
   records, the registry, shadow copies, the page file. Most of what Windows
   writes on an app's behalf is given to that app.
+- Programs that belong together are one app: Git's shell tools, the .NET
+  compilers, a PC maker's helpers. An app's page lists its programs one by one.
 - An app's icon is its program's own. Choose another picture with the pencil on
   the app's page; it is kept in a `logos` folder in the data folder.
 

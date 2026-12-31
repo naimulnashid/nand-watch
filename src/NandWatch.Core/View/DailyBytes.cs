@@ -30,21 +30,6 @@ public static class DailyBytes
     public static List<(string Date, long Total)> Recorded(IEnumerable<DayWrites> days) =>
         [.. days.Where(d => d.State != DayState.Unknown && !d.SpansDays).Select(d => (Heatmap.Iso(d.Date), (d.Units ?? 0) * HealthLog.BytesPerDataUnit))];
 
-    /// <summary>
-    /// The whole history as heat maps of 26 weeks, oldest first, the last ending
-    /// today: each is full width, and the weeks before the first day are "no data"
-    /// at its left. <see cref="Heatmap.Expanded"/> starts at the first day instead,
-    /// which left a ten-week history a third of a card (the owner, 2026-12-31).
-    /// </summary>
-    public static List<HeatmapBlock> Blocks(IReadOnlyList<(string Date, long Total)> daily, DateOnly today)
-    {
-        var from = daily.Count == 0 ? Heatmap.Iso(today) : daily.Min(d => d.Date)!;
-        var blocks = new List<HeatmapBlock> { Heatmap.Recent(daily, today) };
-        while (string.CompareOrdinal(blocks[0].First, from) > 0)
-            blocks.Insert(0, Heatmap.Recent(daily, Heatmap.Parse(blocks[0].First).AddDays(-1)));
-        return blocks;
-    }
-
     /// <summary>"3.39 TB over 51 days": a total of several days, said to be one.</summary>
     public static string OverDays(DayWrites day) => $"{Format.BytesText(Bytes(day) ?? 0)} over {day.DaysCovered} days";
 

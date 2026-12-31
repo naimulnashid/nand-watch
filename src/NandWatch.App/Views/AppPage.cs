@@ -167,7 +167,7 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
         var today = DateOnly.FromDateTime(DateTime.Now);
         var daily = d.Book.Daily(d.Key, r => r.Written, today).Where(p => p.Value is not null).Select(p => (p.Date, (long)p.Value!)).ToList();
         var read = d.Book.Daily(d.Key, r => r.Read, today).ToDictionary(p => p.Date, p => p.Value);
-        var blocks = DailyBytes.Blocks(daily, today);
+        var blocks = Heatmap.Expanded(daily, today);
         var map = new HeatmapKey(blocks, daily.Count == 0 ? 0 : daily.Max(p => p.Item2), v => Format.BytesText(v), HeatmapScale.Root);
         var body = new StackPanel();
         foreach (var block in blocks)

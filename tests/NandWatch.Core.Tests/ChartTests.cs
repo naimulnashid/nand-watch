@@ -106,26 +106,25 @@ public class DailyBytesTests
         var today = Sat.AddDays(181);   // a Friday, the end of a week
         var first = today.AddDays(-age);
         List<(string Date, long Total)> daily = [.. Enumerable.Range(0, age + 1).Select(i => (Heatmap.Iso(first.AddDays(i)), 1L))];
-        var blocks = DailyBytes.Blocks(daily, today);
+        var blocks = Heatmap.Expanded(daily, today);
         Assert.Equal(count, blocks.Count);
         Assert.All(blocks, b => Assert.Equal(Heatmap.Weeks * 7, b.Cells.Count(c => !c.Hidden)));
         Assert.Equal(Heatmap.Iso(today), blocks[^1].Last);
         Assert.Equal(age + 1, blocks.Sum(b => b.Total));   // every day once
-        Assert.Equal(Heatmap.Weeks, DailyBytes.Blocks([], today)[0].Cells.Max(c => c.Column) + 1);
+        Assert.Equal(Heatmap.Weeks, Heatmap.Expanded([], today)[0].Cells.Max(c => c.Column) + 1);
     }
 
     [Fact]
     public void Each_kind_of_day_keeps_its_own_cell_in_Onyx_heat_map()
     {
         var block = Assert.Single(Heatmap.Expanded(DailyBytes.Recorded(Days), Sat.AddDays(5)));
-        var week = block.Cells.Where(c => c.Column == 0).ToList();
-        // Before the first reading: hidden. Unknown: drawn as "no data". Off and known: recorded.
-        Assert.Equal([true, false, false, false, false, false, true], week.Select(c => c.Hidden));
+        var week = block.Cells.Where(c => c.Column == Heatmap.Weeks - 1).ToList();
+        // Before the first reading and unknown: drawn as "no data". Off and known: recorded. Tomorrow: hidden.
+        Assert.Equal([false, false, false, false, false, false, true], week.Select(c => c.Hidden));
         Assert.Equal([false, true, true, false, true, true, false], week.Select(c => c.Known));
         Assert.Equal(7 * 512_000L, block.Total);
         Assert.Equal(5 * 512_000L, block.Peak);
         Assert.Equal(2, block.ActiveDays);   // a quiet day, off or known, is not active
-        Assert.Equal("2026-10-25", block.First);
     }
 }
 

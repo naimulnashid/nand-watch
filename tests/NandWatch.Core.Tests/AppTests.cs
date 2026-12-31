@@ -208,8 +208,47 @@ public sealed class AppHistoryTests : IDisposable
     [InlineData(@"exe:C:\Apps\MyTool.exe", "My Tool", "My Tool")]
     [InlineData("exe:gone.exe", null, "Gone")]
     [InlineData("sys:windows", null, "Windows")]
+    [InlineData(@"exe:C:\Apps\ExampleTool.App.exe", null, "Example Tool")]
+    // Several programs, one app.
+    [InlineData("exe:NandWatchCollector.exe", null, "NAND Watch")]
+    [InlineData(@"exe:C:\Program Files\Git\usr\bin\grep.exe", null, "Git Bash")]
+    [InlineData(@"exe:C:\Program Files\Git\usr\bin\anything.exe", null, "Git Bash")]
+    [InlineData(@"exe:C:\Program Files\Git\mingw64\bin\git.exe", null, "Git")]
+    [InlineData(@"exe:C:\Dev\Example.Tests.exe", null, ".NET")]
+    [InlineData("exe:pwsh.exe", null, "PowerShell")]
+    [InlineData(@"exe:C:\Program Files (x86)\ASUS\Example\ArmouryExample.exe", null, "ASUS")]
+    [InlineData(@"exe:C:\Sdk\emulator\crashpad_handler.exe", null, "Android Emulator")]
+    // Windows has a find of its own, and other apps a crash handler.
+    [InlineData("exe:find.exe", null, "Git Bash")]
+    [InlineData(@"exe:C:\Windows\System32\find.exe", null, "Find")]
+    [InlineData(@"exe:C:\Apps\Example\crashpad_handler.exe", null, "Crashpad Handler")]
+    // A service by the name in Windows' Services window, its session's number aside.
+    [InlineData("svc:DPS", null, "Diagnostic Policy Service")]
+    [InlineData("svc:cbdhsvc_1a2b3", null, "Clipboard User Service")]
     public void An_identity_becomes_a_name(string identity, string? product, string expected) =>
         Assert.Equal(expected, AppIdentity.Resolve(identity, product).DisplayName);
+
+    [Fact]
+    public void A_group_is_one_app_that_lists_its_programs()
+    {
+        File(T0, new Row(@"exe:C:\Apps\NandWatch.exe", 10, 1), new Row("exe:NandWatchCollector.exe", 5, 2)).Write(_days);
+        AppHistory.TakeIn(_db.Conn, _days, _ => null);
+        Assert.Equal(("NAND Watch", 15), (Assert.Single(Apps()).Name, Apps()[0].Written));
+        Assert.Equal(["NandWatch", "NandWatchCollector"], AppHistory.Read(_db.Conn).Rows.Select(r => r.Program).Order());
+    }
+
+    [Fact]
+    public void A_group_wears_the_logo_it_borrows_also_when_renamed()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_days, "logos")).FullName;
+        System.IO.File.WriteAllBytes(Path.Combine(folder, "Git.png"), []);
+        var map = DiskApps.LogoMap(folder, [("Shell tools", "Git Bash")]);
+        Assert.Equal(map["Git"], map["Git Bash"]);
+        Assert.Equal(map["Git"], map["Shell tools"]);
+        // A file of its own wins.
+        System.IO.File.WriteAllBytes(Path.Combine(folder, "Git Bash.png"), []);
+        Assert.EndsWith("Git Bash.png", DiskApps.LogoMap(folder, [])["Git Bash"].Path);
+    }
 
     private void Two()
     {

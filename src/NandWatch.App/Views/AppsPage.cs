@@ -62,7 +62,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
     /// <summary>Every app's logo by the name shown; one renamed keeps its first name's.</summary>
     public static IReadOnlyDictionary<string, AppIcon> Logos(PageContext ctx, AppBook book) =>
-        AppIcons.Map(AppDialog.LogoFolder(ctx), book.Apps.Values.Select(a => (a.Name, a.BaseName)));
+        DiskApps.LogoMap(AppDialog.LogoFolder(ctx), [.. book.Apps.Values.Select(a => (a.Name, a.BaseName))]);
 
     /// <summary>A drive as its letters and name.</summary>
     public static string DriveLabel(Microsoft.Data.Sqlite.SqliteConnection conn, DriveRow d) =>

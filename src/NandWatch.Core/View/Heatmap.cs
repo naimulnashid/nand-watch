@@ -57,7 +57,7 @@ public static class Heatmap
 
     private static DateOnly WeekStartOf(DateOnly d, DayOfWeek weekStart) => d.AddDays(-RowOf(d, weekStart));
 
-    private static HeatmapBlock Build(IReadOnlyDictionary<string, long> byDate, DateOnly firstWeek, DateOnly today, DateOnly? from)
+    private static HeatmapBlock Build(IReadOnlyDictionary<string, long> byDate, DateOnly firstWeek, DateOnly today)
     {
         var cells = new List<HeatmapCell>(Weeks * 7);
         var months = new List<(string, int)>();
@@ -69,22 +69,17 @@ public static class Heatmap
             var weekStart = firstWeek.AddDays(column * 7);
             if (weekStart > today) break;
 
-            // Label a column by the first day it draws, so a clipped block
-            // opens on that month rather than on the days it hides.
-            var labelDay = from is { } f && weekStart < f ? f : weekStart;
-            if (labelDay.Month != lastMonth)
+            if (weekStart.Month != lastMonth)
             {
-                months.Add((MonthNames[labelDay.Month - 1], column));
-                lastMonth = labelDay.Month;
+                months.Add((MonthNames[weekStart.Month - 1], column));
+                lastMonth = weekStart.Month;
             }
 
             for (var row = 0; row < 7; row++)
             {
                 var day = weekStart.AddDays(row);
                 var date = Iso(day);
-                // Before the page's first day is HIDDEN, not "no data": it is
-                // outside the page, not a gap in collection.
-                var hidden = day > today || (from is { } f2 && day < f2);
+                var hidden = day > today;
                 var known = !hidden && byDate.ContainsKey(date);
                 var value = byDate.GetValueOrDefault(date);
                 if (known)
@@ -101,9 +96,8 @@ public static class Heatmap
         // next side by side, and the two overlap. Drop the stub.
         if (months.Count > 1 && months[1].Item2 - months[0].Item2 < 3) months.RemoveAt(0);
 
-        var start = from is { } f3 && firstWeek < f3 ? f3 : firstWeek;
         var end = firstWeek.AddDays(Weeks * 7 - 1);
-        return new HeatmapBlock(cells, months, Iso(start), Iso(end > today ? today : end), peak, total, active);
+        return new HeatmapBlock(cells, months, Iso(firstWeek), Iso(end > today ? today : end), peak, total, active);
     }
 
     private static Dictionary<string, long> ToMap(IEnumerable<(string Date, long Total)> daily) =>
@@ -113,12 +107,13 @@ public static class Heatmap
     public static HeatmapBlock Recent(IEnumerable<(string Date, long Total)> daily, DateOnly? today = null, DayOfWeek weekStart = DefaultWeekStart)
     {
         var t = today ?? LocalToday();
-        return Build(ToMap(daily), WeekStartOf(t, weekStart).AddDays(-(Weeks - 1) * 7), t, null);
+        return Build(ToMap(daily), WeekStartOf(t, weekStart).AddDays(-(Weeks - 1) * 7), t);
     }
 
     /// <summary>
-    /// The expanded page: every block from the earliest day with data to
-    /// today, oldest first. Never a date fixed in code. No data starts today.
+    /// The expanded page: full blocks back to the earliest day with data,
+    /// oldest first, the last one the card's own. Days before the earliest are
+    /// "no data", so a short history still fills the width.
     /// </summary>
     public static List<HeatmapBlock> Expanded(IEnumerable<(string Date, long Total)> daily, DateOnly? today = null, DayOfWeek weekStart = DefaultWeekStart)
     {
@@ -126,8 +121,13 @@ public static class Heatmap
         var byDate = ToMap(daily);
         var from = byDate.Count == 0 ? t : Parse(byDate.Keys.Min(StringComparer.Ordinal)!);
         var blocks = new List<HeatmapBlock>();
-        for (var week = WeekStartOf(from, weekStart); week <= t; week = week.AddDays(Weeks * 7))
-            blocks.Add(Build(byDate, week, t, from));
+        var week = WeekStartOf(t, weekStart).AddDays(-(Weeks - 1) * 7);
+        blocks.Add(Build(byDate, week, t));
+        while (week > from)
+        {
+            week = week.AddDays(-Weeks * 7);
+            blocks.Insert(0, Build(byDate, week, t));
+        }
         return blocks;
     }
 

@@ -167,7 +167,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     private static Border ActivityPanel(IReadOnlyList<DayWrites> days, IReadOnlyList<DayWrites> reads)
     {
         var today = days[^1].Date;
-        var blocks = DailyBytes.Blocks(DailyBytes.Recorded(days), today);
+        var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
         var key = new HeatmapKey(blocks, DailyBytes.Peak(days), v => Format.BytesText(v));
         var byDate = days.ToDictionary(d => d.Date);
         var read = reads.Where(d => d.State == DayState.Known).ToDictionary(d => d.Date);
