@@ -159,15 +159,15 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
     /* ------------------------------------------------------------ Activity */
 
     /// <summary>
-    /// Bytes written a day as Onyx's heat map: every day since the first
-    /// reading, in 26-week blocks stacked oldest first, one colour scale for
+    /// Bytes written a day as Onyx's heat map: the whole history in blocks of 26
+    /// weeks stacked oldest first, the last ending today, one colour scale for
     /// all of them. A day the drive was off is a recorded zero; a day with no
     /// reading is "no data", never a quiet day.
     /// </summary>
     private static Border ActivityPanel(IReadOnlyList<DayWrites> days, IReadOnlyList<DayWrites> reads)
     {
         var today = days[^1].Date;
-        var blocks = Heatmap.Expanded(DailyBytes.Recorded(days), today);
+        var blocks = DailyBytes.Blocks(DailyBytes.Recorded(days), today);
         var key = new HeatmapKey(blocks, DailyBytes.Peak(days), v => Format.BytesText(v));
         var byDate = days.ToDictionary(d => d.Date);
         var read = reads.Where(d => d.State == DayState.Known).ToDictionary(d => d.Date);
@@ -196,7 +196,7 @@ public sealed class DrivePage(PageContext ctx, long driveId) : IPage
 
         TooltipDetail Detail(DateOnly date) => new(
             read.TryGetValue(date, out var r) ? [new("Read", Format.BytesText(DailyBytes.Bytes(r) ?? 0))] : null,
-            byDate[date] switch
+            byDate.GetValueOrDefault(date) switch
             {
                 { State: DayState.Off } => "The drive was off all day",
                 { IncludesGap: true } => "Includes writes from the unrecorded stretch before it",

@@ -95,6 +95,25 @@ public class DailyBytesTests
         Assert.Null(DailyBytes.Newest([], today, false));
     }
 
+    [Theory]
+    [InlineData(0, 1)]        // the first day
+    [InlineData(68, 1)]       // ten weeks: still one full card
+    [InlineData(181, 1)]      // the last Friday that fits
+    [InlineData(182, 2)]
+    [InlineData(400, 3)]
+    public void The_heat_maps_are_full_width_and_end_today(int age, int count)
+    {
+        var today = Sat.AddDays(181);   // a Friday, the end of a week
+        var first = today.AddDays(-age);
+        List<(string Date, long Total)> daily = [.. Enumerable.Range(0, age + 1).Select(i => (Heatmap.Iso(first.AddDays(i)), 1L))];
+        var blocks = DailyBytes.Blocks(daily, today);
+        Assert.Equal(count, blocks.Count);
+        Assert.All(blocks, b => Assert.Equal(Heatmap.Weeks * 7, b.Cells.Count(c => !c.Hidden)));
+        Assert.Equal(Heatmap.Iso(today), blocks[^1].Last);
+        Assert.Equal(age + 1, blocks.Sum(b => b.Total));   // every day once
+        Assert.Equal(Heatmap.Weeks, DailyBytes.Blocks([], today)[0].Cells.Max(c => c.Column) + 1);
+    }
+
     [Fact]
     public void Each_kind_of_day_keeps_its_own_cell_in_Onyx_heat_map()
     {
