@@ -115,16 +115,17 @@ public static class HealthQueries
         HealthDb.Scalar<long?>(conn, "SELECT id FROM drives WHERE model = $m AND device_id = $d;", ("$m", model), ("$d", deviceId));
 
     /// <summary>Data units written, reading by reading; only readings that carried the health log.</summary>
-    public static IReadOnlyList<CounterPoint> Written(SqliteConnection conn, long driveId) =>
-        Counter(conn, driveId, "data_units_written");
+    public static IReadOnlyList<CounterPoint> Written(SqliteConnection conn, long driveId, DateTimeOffset? since = null) =>
+        Counter(conn, driveId, "data_units_written", since);
 
-    public static IReadOnlyList<CounterPoint> Read(SqliteConnection conn, long driveId) =>
-        Counter(conn, driveId, "data_units_read");
+    public static IReadOnlyList<CounterPoint> Read(SqliteConnection conn, long driveId, DateTimeOffset? since = null) =>
+        Counter(conn, driveId, "data_units_read", since);
 
-    private static IReadOnlyList<CounterPoint> Counter(SqliteConnection conn, long driveId, string column)
+    private static IReadOnlyList<CounterPoint> Counter(SqliteConnection conn, long driveId, string column, DateTimeOffset? since = null)
     {
         var points = new List<CounterPoint>();
-        using var cmd = HealthDb.Command(conn, $"SELECT utc, local_date, {column}, power_on_hours FROM readings WHERE drive_id = $d AND {column} IS NOT NULL ORDER BY utc;", ("$d", driveId));
+        using var cmd = HealthDb.Command(conn, $"SELECT utc, local_date, {column}, power_on_hours FROM readings WHERE drive_id = $d AND {column} IS NOT NULL AND utc >= $s ORDER BY utc;",
+            ("$d", driveId), ("$s", since is { } s ? HealthDb.Iso(s) : ""));
         using var r = cmd.ExecuteReader();
         while (r.Read())
             points.Add(new CounterPoint(HealthDb.ParseIso(r.GetString(0)), DateOnly.ParseExact(r.GetString(1), "yyyy-MM-dd"), r.GetInt64(2), r.IsDBNull(3) ? null : r.GetInt64(3)));

@@ -193,7 +193,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private UIElement AlertsList(IReadOnlyList<AlertRow> alerts, TimeZoneInfo zone)
     {
-        if (alerts.Count == 0) return Parts.Note("No alerts. A notification is raised when a drive's health changes for the worse, or collection fails.");
+        if (alerts.Count == 0) return Parts.Note("No alerts. A notification is raised when a drive's health changes for the worse, it writes or reads far more than usual, or collection fails.");
         var list = new StackPanel { Spacing = 14 };
         foreach (var a in alerts)
         {

@@ -79,8 +79,9 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 - **Free space** of every volume, as a ring that turns amber below 10% free.
 - **Notifications** when a drive's health changes for the worse (a critical
   warning, spare running out, media errors, overheating, wear passing 80, 90
-  and 100%) or collection fails, from the hourly task itself: nothing needs
-  to stay running. Each problem is announced once, and every alert is kept.
+  and 100%), when it writes or reads far more in a day than it usually does, or
+  when collection fails, from the hourly task itself: nothing needs to stay
+  running. Each problem is announced once, and every alert is kept.
 - **Events**: storage warnings and errors from Windows' System log, grouped
   by disk, and unsafe shutdowns by day, Windows' record beside each drive's
   own count. Copied every hour, so they outlive the log.

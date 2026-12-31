@@ -235,10 +235,20 @@ public static class Collector
         decimal? Used(long? units) => units is { } u && drive.RatedTbw is > 0 ? HealthLog.Terabytes((UInt128)u) / drive.RatedTbw.Value * 100 : null;
         var after = HealthQueries.Latest(conn, driveId)!;
         var raised = Alerts.Compare(drive.Title, before, after, Used(writtenBefore),
-            Used(health is null ? null : (long)UInt128.Min(health.DataUnitsWritten, (UInt128)long.MaxValue)), newErrors);
+            Used(health is null ? null : (long)UInt128.Min(health.DataUnitsWritten, (UInt128)long.MaxValue)), newErrors)
+            .Concat(health is null ? [] : Heavy(conn, drive, now)).ToList();
         foreach (var a in raised) HealthDb.InsertAlert(conn, driveId, a, now);
         alerts.AddRange(raised);
         return (driveId, true);
+    }
+
+    /// <summary>A day far heavier than the drive's usual one, now that a reading with its counters is in.</summary>
+    private static IEnumerable<Alert> Heavy(SqliteConnection conn, DriveRow drive, DateTimeOffset at)
+    {
+        var interval = HealthQueries.HealthInterval(conn, drive.Id);
+        var since = at - HeavyUse.Window;
+        if (HeavyUse.Check(drive.Title, HealthQueries.Written(conn, drive.Id, since), reads: false, interval) is { } writes) yield return writes;
+        if (HeavyUse.Check(drive.Title, HealthQueries.Read(conn, drive.Id, since), reads: true, interval) is { } reads) yield return reads;
     }
 
     private const string RstIngestedKey = "rst_ingested_utc";
@@ -337,7 +347,8 @@ public static class Collector
             var drive = HealthQueries.Drives(conn).First(x => x.Id == driveId);
             decimal? Used(long? units) => units is { } u && drive.RatedTbw is > 0 ? HealthLog.Terabytes((UInt128)u) / drive.RatedTbw.Value * 100 : null;
             var raised = Alerts.Compare(drive.Title, before, HealthQueries.Latest(conn, driveId)!, Used(writtenBefore),
-                Used((long)UInt128.Min(health.DataUnitsWritten, (UInt128)long.MaxValue)));
+                Used((long)UInt128.Min(health.DataUnitsWritten, (UInt128)long.MaxValue)))
+                .Concat(Heavy(conn, drive, report.Started)).ToList();
             foreach (var a in raised) HealthDb.InsertAlert(conn, driveId, a, report.Finished);
             alerts.AddRange(raised);
             notes.Add($"{identity.Model}: health log through the RST reader, {report.Started.ToLocalTime():yyyy-MM-dd HH:mm}.");

@@ -451,12 +451,13 @@ function drawRings() {
   }).join('');
 }
 
-// Query/Alerts.cs's own words.
+// Query/Alerts.cs's and Query/HeavyUse.cs's own words.
 const ALERTS = {
   media: ['Example QLC 512GB: 2 new media errors', 'Data the drive could not read back. Back up what matters on it now.'],
   spare: ['Example QLC 512GB is running out of spare blocks', 'Spare is at 5%, at or below the 5% the drive warns at. Back up what matters on it now.'],
   hot: ['Example QLC 512GB ran hot', 'It spent 6 more minutes above its warning temperature.'],
   wear: ['Example QLC 512GB has written 80% of its rating', '80.1% of its rated endurance (TBW) is written.'],
+  heavy: ['Example QLC 512GB: 182 GB written today', "Its usual day is 61.4 GB. If you did not expect it, Task Manager's Disk column shows what is using the drive now."],
 };
 function drawToast(key) {
   const [title, body] = ALERTS[key];
