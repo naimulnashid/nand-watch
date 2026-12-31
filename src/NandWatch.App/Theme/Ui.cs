@@ -512,7 +512,7 @@ public static class Ui
         return OnyxCursor.Hand(button);
     }
 
-    /// <summary>A text link in the accent colour, like "← All projects".</summary>
+    /// <summary>A text link in the accent colour, like a drive on the Overview.</summary>
     public static HyperlinkButton Link(string text, Action onClick, Brush? brush = null) =>
         Link(Text(text, TextStyle.Small, 400, brush ?? OnyxTheme.TextDimBrush, selectable: false), onClick);
 

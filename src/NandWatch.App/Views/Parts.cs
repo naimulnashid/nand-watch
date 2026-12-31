@@ -32,6 +32,61 @@ public static class Parts
         return head;
     }
 
+    /// <summary>
+    /// A page under another one, headed in one row so its figures start high
+    /// (rulebook: ui, "Navigation" 11): back, mark, name, and the page's own
+    /// button at the right end. A name too long for the row ends in an
+    /// ellipsis and shows itself whole on hover.
+    /// </summary>
+    /// <param name="tip">What the name means, when that needs saying.</param>
+    /// <param name="badge">Right after the name: "Hidden".</param>
+    public static Grid SubpageHead(string backTo, Action goBack, string title, FrameworkElement mark, FrameworkElement action,
+        FrameworkElement? badge = null, string? tip = null)
+    {
+        var row = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 24) };
+        void Add(FrameworkElement part, GridLength width)
+        {
+            part.VerticalAlignment = VerticalAlignment.Center;
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn(part, row.ColumnDefinitions.Count - 1);
+            row.Children.Add(part);
+        }
+        var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        h1.TextTrimming = TextTrimming.CharacterEllipsis;
+        h1.IsTextTrimmedChanged += (_, _) => Tip();
+        Tip();
+        void Tip() => ToolTipService.SetToolTip(h1, h1.IsTextTrimmed ? Ui.TipContent(tip is null ? title : $"{title}\n{tip}") : tip is null ? null : Ui.TipContent(tip));
+
+        // The badge follows the name, so the two share the column that gives way.
+        var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
+        name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        name.Children.Add(h1);
+        if (badge is not null)
+        {
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn(badge, 1);
+            name.Children.Add(badge);
+        }
+        Add(BackButton(backTo, goBack), GridLength.Auto);
+        Add(mark, GridLength.Auto);
+        Add(name, new GridLength(1, GridUnitType.Star));
+        Add(action, GridLength.Auto);
+        return row;
+    }
+
+    /// <summary>The arrow back to the page above, outlined, the size of the top bar's buttons; where it goes is its tooltip.</summary>
+    public static Button BackButton(string to, Action go)
+    {
+        var button = Ui.Button(new FontIcon { Glyph = "\uE72B", FontSize = 16, Foreground = OnyxTheme.TextBrush }, padding: new Thickness(0), onPage: true);
+        button.Width = button.Height = OnyxTopBar.ControlSize;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Back to {to}");
+        ToolTipService.SetToolTip(button, $"Back to {to}");
+        button.Click += (_, _) => go();
+        return button;
+    }
+
     /// <summary>The small uppercase label over a figure.</summary>
     public static TextBlock StatLabel(string text)
     {

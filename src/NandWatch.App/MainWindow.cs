@@ -304,7 +304,7 @@ public sealed class MainWindow : Window
         };
         Root.KeyboardAccelerators.Add(f5);
 
-        // Backspace follows the page's "←" link, as a browser's once did. A
+        // Backspace follows the page's back button, as a browser's once did. A
         // KeyDown handler rather than an accelerator, and never while a text
         // field has focus, so the pager's page box still deletes. The siblings' handler.
         Root.KeyDown += (_, e) =>

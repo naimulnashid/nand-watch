@@ -80,39 +80,7 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
 
     private Grid Head(AppPageData d, AppInfo app, AppUse use)
     {
-        var head = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 0, 0, 30) };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var back = Ui.Link("\u2190 Apps", () => ctx.Navigate(Back));
-        back.Margin = new Thickness(0, 0, 0, 12);
-        back.HorizontalAlignment = HorizontalAlignment.Left;
-        Grid.SetColumnSpan(back, 3);
-        head.Children.Add(back);
-        void Put(FrameworkElement e, int column)
-        {
-            e.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetRow(e, 1);
-            Grid.SetColumn(e, column);
-            head.Children.Add(e);
-        }
         var logo = d.Logos.GetValueOrDefault(app.Name);
-        Put(AppIconView.Create(app.Name, AppInk.Of(d.Colors, app.Name), logo, use.Path, 44), 0);
-        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
-        var title = Ui.Text(app.Name, TextStyle.H1, 600, spacing: -0.02);
-        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        if (app.Key == AppIdentity.Windows) Ui.SetTip(title, AppsPage.WhatWindowsIs);
-        name.Children.Add(title);
-        if (app.Hidden)
-        {
-            var badge = Ui.Badge("Hidden");
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            name.Children.Add(badge);
-        }
-        Put(name, 1);
         var edit = Ui.Button(LineIcon.Of(LineIcon.Pencil, OnyxTheme.TextBrush, 18), padding: new Thickness(10), onPage: true);
         AutomationProperties.SetName(edit, "Edit app");
         Ui.SetTip(edit, "Edit the app's name, colour and logo, hide it, or merge it into another");
@@ -124,8 +92,9 @@ public sealed class AppPage(PageContext ctx, string key) : IPage
             if (next == app.Key) ctx.Redraw();
             else ctx.Navigate(new Route(PageKind.App, App: next));
         };
-        Put(edit, 2);
-        return head;
+        return Parts.SubpageHead("Apps", () => ctx.Navigate(Back), app.Name,
+            AppIconView.Create(app.Name, AppInk.Of(d.Colors, app.Name), logo, use.Path, 30), edit,
+            app.Hidden ? Ui.Badge("Hidden") : null, app.Key == AppIdentity.Windows ? AppsPage.WhatWindowsIs : null);
     }
 
     private Border PerDay(AppPageData d, Action redraw, bool rise)

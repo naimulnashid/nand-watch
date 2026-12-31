@@ -57,7 +57,7 @@ public interface IPage
     /// </summary>
     void Placeholder();
 
-    /// <summary>Where the page's "←" link and the Backspace key go; null for a top-level page.</summary>
+    /// <summary>Where the page's back button and the Backspace key go; null for a top-level page.</summary>
     Route? Back => null;
 
     /// <summary>A part of the page by name, to scroll to when a figure elsewhere leads to it; null when there is none.</summary>
