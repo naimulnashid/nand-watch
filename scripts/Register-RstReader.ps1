@@ -7,7 +7,7 @@
 .DESCRIPTION
   THE ONE ELEVATED PIECE
 
-    NAND Watch RST Reader   as SYSTEM, once a day at 12:37 (or at the next
+    NAND Watch RST Reader   as SYSTEM, once a day at 12:30 (or at the next
                             start when the PC was off), and whenever the app's
                             "Sync now" starts it. Runs
                             %ProgramFiles%\NAND Watch\NandWatchRstReader.exe,
@@ -132,7 +132,7 @@ Write-Host "Created $rstDir (SYSTEM and Administrators write, the user reads)"
 # ---- 3. The task: SYSTEM, daily, startable by the user -------------------------
 Register-ScheduledTask -TaskName $taskName `
   -Action (New-ScheduledTaskAction -Execute $exe -Argument "--out `"$rstDir`"" -WorkingDirectory $programDir) `
-  -Trigger (New-ScheduledTaskTrigger -Daily -At '12:37') `
+  -Trigger (New-ScheduledTaskTrigger -Daily -At '12:30') `
   -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest) `
   -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)) `
   -Description 'Reads the health log of NVMe drives behind Intel RST for NAND Watch: one Get Log Page command per drive, once a day. The only elevated part of NAND Watch.' `
@@ -148,5 +148,5 @@ if ($dacl -notmatch [regex]::Escape(";;;$UserSid)")) {
   $task.SetSecurityDescriptor($dacl + "(A;;GRGX;;;$UserSid)", 0)
 }
 $next = (Get-ScheduledTaskInfo -TaskName $taskName).NextRunTime
-Write-Host "Registered '$taskName' - as SYSTEM, daily at 12:37, startable by you. Next run $next."
+Write-Host "Registered '$taskName' - as SYSTEM, daily at 12:30, startable by you. Next run $next."
 exit 0

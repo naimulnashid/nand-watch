@@ -262,7 +262,7 @@ any terminal:
 Delete `C:\Temp\rst` afterwards: the raw report holds the drives' identifiers.
 Then install it by running the installer again with `-RstReader` (one
 administrator approval). It goes under `%ProgramFiles%\NAND Watch`, runs as
-SYSTEM daily at 12:37, and **Sync now** runs it too. Uninstalling removes it,
+SYSTEM daily at 12:30, and **Sync now** runs it too. Uninstalling removes it,
 with one more approval.
 
 ### Apps

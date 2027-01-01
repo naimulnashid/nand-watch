@@ -49,7 +49,7 @@ const RUNS = [];
     const target = DRIVES.map((d) => d.gb * Math.exp(0.45 * gauss()) * (rnd() < 0.05 ? 4 : 1));
     for (const d of DRIVES) { d.cycles++; if (UNSAFE.includes(day)) d.unsafe++; }
     for (let hour = first; hour <= last; hour++) {
-      const at = date + hour * HOUR + 7 * 60000;
+      const at = date + hour * HOUR;
       if (at > NOW) break;
       DRIVES.forEach((d, i) => {
         const gb = (target[i] / (last - first + 1)) * (0.4 + 1.2 * rnd());
@@ -561,7 +561,7 @@ function drawSync() {
   const ago = (t) => { const m = Math.round((NOW - t) / 60000); return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`; };
   $('v-sync').innerHTML = [
     { mark: 'history', label: 'Last good run', value: clock(good), badge: 'On schedule', sub: [`${stamp(good)} · ${ago(good)}`] },
-    { mark: 'clock', label: 'Next run', value: '22:07', sub: ['Hourly at seven past, and at sign-in'] },
+    { mark: 'clock', label: 'Next run', value: '22:00', sub: ['Every hour on the hour, and at sign-in'] },
     { mark: 'database', label: 'Backup', value: clock(backup), sub: [`${stamp(backup)} · ${ago(backup)}`], tip: 'Written once a day and on Sync now, as one complete file.' },
     { mark: 'layers', label: 'Readings', value: num(DRIVES[0].readings.length), sub: [`Over ${num(DRIVES[0].readings.length)} runs since ${iso(DRIVES[0].readings[0].day)}`] },
   ].map(card).join('');

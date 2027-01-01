@@ -94,12 +94,11 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         .ThenBy(d => d.Volumes.Count > 0 ? d.Volumes.Min(v => v.Letter) : "~")
         .ToList();
 
-    /// <summary>The scheduled task's next hourly run, at seven past.</summary>
+    /// <summary>The scheduled task's next hourly run, on the hour.</summary>
     public static DateTime NextRun(DateTimeOffset now)
     {
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.Local).DateTime;
-        var next = local.Date.AddHours(local.Hour).AddMinutes(7);
-        return next > local ? next : next.AddHours(1);
+        return local.Date.AddHours(local.Hour + 1);
     }
 
     /// <summary>A drive: its name, then its cards and its days, straight on the page (a card in a card says nothing twice).</summary>

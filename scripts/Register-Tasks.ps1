@@ -6,8 +6,8 @@
 .DESCRIPTION
   ONE TASK, UNELEVATED
 
-    NAND Watch Collector    as you, not elevated, every hour (at :07) and at
-                            sign-in. Runs the installed NandWatchCollector.exe,
+    NAND Watch Collector    as you, not elevated, every hour on the hour and
+                            at sign-in. Runs the installed NandWatchCollector.exe,
                             which reads every NVMe drive once and exits:
                             78 ms of CPU and under 30 MB for one reading of
                             both drives, measured 2026-10-24.
@@ -57,9 +57,8 @@ $settings = New-ScheduledTaskSettingsSet `
   -MultipleInstances IgnoreNew `
   -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
 
-# Seven past the hour, not on it: most scheduled work starts at :00.
 # No -RepetitionDuration: on Windows 10 and 11 that repeats indefinitely.
-$hourly = New-ScheduledTaskTrigger -Once -At ((Get-Date).Date.AddMinutes(7)) -RepetitionInterval (New-TimeSpan -Hours 1)
+$hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Hours 1)
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
 
 Register-ScheduledTask -TaskName $taskName `
@@ -69,7 +68,7 @@ Register-ScheduledTask -TaskName $taskName `
   -Settings $settings `
   -Description 'Reads the health counters of every NVMe drive into NAND Watch''s history. Runs unelevated and only reads.' `
   -Force | Out-Null
-Write-Host "Registered '$taskName' - hourly at :07 and at sign-in, not elevated."
+Write-Host "Registered '$taskName' - hourly on the hour and at sign-in, not elevated."
 
 if ($Start) {
   Start-ScheduledTask -TaskName $taskName

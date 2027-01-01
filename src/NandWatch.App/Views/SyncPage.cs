@@ -164,7 +164,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         string? Line(string label, string? value) => value is null ? null : $"{label}: {value}";
         foreach (var line in new[]
         {
-            Line("Task", t.Enabled ? "installed, daily at 12:37 and on Sync now, as SYSTEM" : "installed but disabled in Task Scheduler"),
+            Line("Task", t.Enabled ? "installed, daily and on Sync now, as SYSTEM" : "installed but disabled in Task Scheduler"),
             Line("Last run", t.LastRun is { } last ? Format.When(last, _now, zone) + (t.LastResult is 0 or 0x41301 ? "" : $", result 0x{t.LastResult:X}") : "never"),
             Line("Next run", t.NextRun is { } next ? Format.When(next, _now, zone) : null),
             Line("Its newest report", d.RstReport is { } r ? Format.When(r, _now, zone) : "none yet"),
@@ -190,7 +190,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         return alert;
     }
 
-    /// <summary>Task Scheduler's own next run when it can be asked; else the schedule's (seven past the hour).</summary>
+    /// <summary>Task Scheduler's own next run when it can be asked; else the schedule's (the next full hour).</summary>
     private string NextRun(SyncData d, TimeZoneInfo zone) => d.Task switch
     {
         { Exists: false } or { Enabled: false } => "Off",
@@ -201,7 +201,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
     /// <summary>The schedule, and the task's last result when it was not a success (0) or "still running" (0x41301).</summary>
     private static string NextRunLine(SyncData d) => d.Task is { Exists: false } ? "Its task is not registered"
         : d.Task is { Enabled: false } ? "Its task is disabled in Task Scheduler"
-        : "Hourly at seven past, and at sign-in" + (d.Task is { Exists: true, LastResult: not 0 and not 0x41301 } t
+        : "Every hour on the hour, and at sign-in" + (d.Task is { Exists: true, LastResult: not 0 and not 0x41301 } t
             ? $". The task's last result was 0x{t.LastResult:X}."
             : "");
 
