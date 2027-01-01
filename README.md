@@ -34,7 +34,7 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/drive-light.webp">
-  <img src="docs/screenshots/drive.webp" alt="The Overview with one invented drive chosen: cards for life used, the drive's own estimate, pace and temperature, a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
+  <img src="docs/screenshots/drive.webp" alt="The Overview with one invented drive chosen: cards for life used, the drive's own estimate, pace and temperature, a Life chart of data written against its 150 TBW rating with dashed 30- and 90-day paces reaching it in 2030 and 2031, a line of data written per day, an hourly temperature line under its warning temperature, a free-space line, and an Activity heat map of writes per day in 26-week blocks.">
 </picture>
 
 </details>
@@ -64,7 +64,7 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/events-light.webp">
-  <img src="docs/screenshots/events.webp" alt="The Events page on invented data: storage warnings grouped under one drive and under a disk that is no longer attached, and a table of unsafe shutdowns by day with Windows' record beside each drive's own counter.">
+  <img src="docs/screenshots/events.webp" alt="The Events page on invented data: storage warnings grouped under one drive and under two disks that are not among the drives it reads, and a table of unsafe shutdowns by day with Windows' record beside each drive's own counter.">
 </picture>
 
 </details>
@@ -74,7 +74,7 @@ when the app changes. Each shows in the theme your GitHub is set to. The
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/sync-light.webp">
-  <img src="docs/screenshots/sync.webp" alt="The top of Sync Status on invented data: the last good run on schedule, the next run, the last backup and the number of readings, an empty Alerts panel, and the first rows of the run log.">
+  <img src="docs/screenshots/sync.webp" alt="The top of Sync Status on invented data: the last good run on schedule, the next run, the last backup and the number of readings, an Alerts panel with two warnings that a drive ran hot, and the first rows of the run log.">
 </picture>
 
 </details>
