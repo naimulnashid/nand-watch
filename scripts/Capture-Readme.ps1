@@ -49,7 +49,7 @@ $exe = Join-Path $app 'NandWatch.exe'
 $demo = Join-Path $root 'demo-data'
 Remove-Item -Recurse -Force $demo -ErrorAction SilentlyContinue
 Write-Host 'Writing the invented history...'
-Invoke-Native 'dotnet' @('run', '--project', (Join-Path $root 'src\NandWatch.Cli'), '--', 'demo-data', $demo)
+Invoke-Native 'dotnet' @('run', '--project', (Join-Path $root 'src\NandWatch.Cli'), '--', 'demo-data', $demo, '--healthy')
 $env:NANDWATCH_DATA_DIR = Join-Path $demo 'data'
 $env:NANDWATCH_LOCAL_DIR = Join-Path $demo 'local'
 

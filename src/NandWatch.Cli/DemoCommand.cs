@@ -3,12 +3,14 @@ using NandWatch.Core;
 using NandWatch.Core.Apps;
 using NandWatch.Core.Data;
 using NandWatch.Core.Nvme;
+using NandWatch.Core.Query;
 
 namespace NandWatch.Cli;
 
 /// <summary>
 /// <c>nandwatch demo-data &lt;dir&gt;</c>: an invented history for screenshots
-/// and for trying the app without touching the real one. Two invented drives,
+/// and for trying the app without touching the real one. Two healthy invented
+/// drives and a third that is failing (its alerts come from the app's own rules),
 /// read hourly while the "PC" is on, with days off, one stretch where nothing
 /// collected, a hot spell, a free-space clean-up and a few failed runs, so
 /// every state the pages draw appears. Seeded, so it is the same every time
@@ -17,7 +19,7 @@ namespace NandWatch.Cli;
 internal static class DemoCommand
 {
     private sealed class Drive(string model, string id, decimal ratedTbw, decimal writtenTb, decimal readTb, long poh, long cycles, long unsafeShutdowns,
-        double meanGbPerDay, double baseTempC, short warningC, string letter, double totalBytes, double freeStart, double freeEnd, double vendorFactor)
+        double meanGbPerDay, double baseTempC, short warningC, string letter, double totalBytes, double freeStart, double freeEnd, double vendorFactor, int disk, bool failing = false)
     {
         public DriveIdentity Identity { get; } = new(model, id, "DEMO1.0");
         public decimal RatedTbw { get; } = ratedTbw;
@@ -36,12 +38,22 @@ internal static class DemoCommand
 
         /// <summary>The drive's own wear estimate trails bytes written, as the real Micron's does (21% against 32.6%).</summary>
         public byte PercentUsed => (byte)Math.Min(255, (int)(HealthLog.Terabytes(Written) / RatedTbw * 100 * (decimal)vendorFactor));
+        public int Disk { get; } = disk;
+        public bool Failing { get; } = failing;
+        /// <summary>The last reading, as the collector would have it, for the alerts between two.</summary>
+        public LatestReading? Last;
+        public decimal LastUsed;
         public long Id;
     }
 
+    /// <summary>The failing drive's spare blocks: used up over the last two months, past the 10% it warns at.</summary>
+    private static byte Spare(int daysLeft) => (byte)Math.Clamp(6 + daysLeft / 7, 6, 15);
+
+    private static int MediaErrors(int daysLeft) => daysLeft switch { > 45 => 0, > 24 => 1, > 6 => 3, _ => 4 };
+
     public static int Run(string[] args)
     {
-        if (args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException("Usage: nandwatch demo-data <dir> [--days N]");
+        if (args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException("Usage: nandwatch demo-data <dir> [--days N] [--healthy]");
         var root = Path.GetFullPath(args[0]);
         var days = Program.Arg(args, "days") is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 180;
         var dataDir = Path.Combine(root, "data");
@@ -57,9 +69,12 @@ internal static class DemoCommand
 
         Drive[] drives =
         [
-            new("Example QLC 512GB", "DEMO_0000_0000_0001.", 150, 34.0m, 38.0m, 11_800, 1_180, 44, 70, 37, 87, "C:", 510.8e9, 0.24, 0.17, 0.65),
-            new("Example TLC 2TB", "DEMO_0000_0000_0002.", 1200, 28.0m, 32.0m, 3_200, 1_150, 28, 55, 45, 85, "D:", 2000.4e9, 0.12, 0.06, 0.5),
+            new("Example QLC 512GB", "DEMO_0000_0000_0001.", 150, 34.0m, 38.0m, 11_800, 1_180, 44, 70, 37, 87, "C:", 510.8e9, 0.24, 0.17, 0.65, disk: 1),
+            new("Example TLC 2TB", "DEMO_0000_0000_0002.", 1200, 28.0m, 32.0m, 3_200, 1_150, 28, 55, 45, 85, "D:", 2000.4e9, 0.12, 0.06, 0.5, disk: 0),
+            new("Example Industrial Wide-Temperature MLC 960GB", "DEMO_0000_0000_0003.", 300, 262.0m, 191.0m, 31_400, 2_260, 173, 75, 41, 75, "E:", 960.2e9, 0.41, 0.33, 0.95, disk: 2, failing: true),
         ];
+        // The README's pictures show an ordinary PC: no drive that is failing.
+        if (Program.Flag(args, "healthy")) drives = [.. drives.Where(d => !d.Failing)];
 
         Directory.CreateDirectory(localDir);
         using var conn = HealthDb.Open(dbPath, allowSystemDrive: true);
@@ -133,12 +148,14 @@ internal static class DemoCommand
                         var hot = day == hotDay && d.Letter == "D:" && hour is 15 or 16;
                         var temp = (short)Math.Round(hot ? d.WarningC + 1 : d.BaseTempC + 7 * daylight + 2 * Gaussian(rng));
                         if (hot) d.WarningMinutes += 6;
+                        var spare = d.Failing ? Spare(days - 1 - day) : (byte)100;
+                        var threshold = (byte)(d.Failing ? 10 : 5);
                         var health = new HealthLog
                         {
-                            CriticalWarning = CriticalWarning.None,
+                            CriticalWarning = spare <= threshold ? CriticalWarning.SpareBelowThreshold : CriticalWarning.None,
                             CompositeTemperatureK = (ushort)(temp + 273),
-                            AvailableSpare = 100,
-                            AvailableSpareThreshold = 5,
+                            AvailableSpare = spare,
+                            AvailableSpareThreshold = threshold,
                             PercentageUsed = d.PercentUsed,
                             EnduranceGroupCriticalWarning = 0,
                             DataUnitsRead = d.Read,
@@ -149,7 +166,7 @@ internal static class DemoCommand
                             PowerCycles = d.PowerCycles,
                             PowerOnHours = d.PowerOnHours,
                             UnsafeShutdowns = d.UnsafeShutdowns,
-                            MediaErrors = 0,
+                            MediaErrors = (UInt128)(d.Failing ? MediaErrors(days - 1 - day) : 0),
                             ErrorLogEntries = 0,
                             WarningTemperatureMinutes = d.WarningMinutes,
                             CriticalTemperatureMinutes = 0,
@@ -162,17 +179,22 @@ internal static class DemoCommand
                         HealthDb.InsertReading(conn, run, d.Id, new DriveReading
                         {
                             Drive = d.Identity,
-                            DiskNumber = d.Letter == "C:" ? 1 : 0,
+                            DiskNumber = d.Disk,
                             At = at,
                             Health = health,
                             HealthPage = health.ToPage(),
                             SensorTemperatureC = temp,
                             WarningTemperatureC = d.WarningC,
                         }, zone);
+                        var reading = new LatestReading(at, temp, d.WarningC, null, true, (int)health.CriticalWarning, spare, threshold, health.PercentageUsed,
+                            (long)d.PowerOnHours, (long)d.PowerCycles, (long)d.UnsafeShutdowns, (long)health.MediaErrors, d.WarningMinutes, 0, at);
+                        var used = HealthLog.Terabytes(d.Written) / d.RatedTbw * 100;
+                        foreach (var alert in Alerts.Compare(d.Identity.Model, d.Last, reading, d.LastUsed, used)) HealthDb.InsertAlert(conn, d.Id, alert, at);
+                        (d.Last, d.LastUsed) = (reading, used);
 
                         var progress = (double)day / days;
                         var free = d.FreeStart + (d.FreeEnd - d.FreeStart) * progress + (d.Letter == "C:" && day >= cleanupDay ? 0.06 : 0) + 0.003 * Gaussian(rng);
-                        HealthDb.InsertVolume(conn, run, d.Id, new VolumeReading(d.Letter, d.Letter == "C:" ? 1 : 0, (long)d.TotalBytes, (long)(d.TotalBytes * free)), at, zone);
+                        HealthDb.InsertVolume(conn, run, d.Id, new VolumeReading(d.Letter, d.Disk, (long)d.TotalBytes, (long)(d.TotalBytes * free)), at, zone);
                     }
                     HealthDb.FinishRun(conn, run, "ok", drives.Length, hour == first ? "ok" : null, 30 + rng.Next(40), null, at.AddMilliseconds(60));
                 }
@@ -182,7 +204,7 @@ internal static class DemoCommand
             }
             // Windows' side of the story (the Events page): its record of the
             // unsafe shutdowns above, missing one (power cut while asleep), and a
-            // handful of storage events, some on a disk that is no longer attached.
+            // handful of storage events: on the failing drive, and on a disk that is no longer attached.
             long record = 1;
             DateTimeOffset At(int day, int hour)
             {
@@ -198,6 +220,7 @@ internal static class DemoCommand
             {
                 (days - 60, "disk", 153, 3, 1), (days - 41, "disk", 153, 3, 1), (days - 41, "stornvme", 129, 3, 1),
                 (days - 20, "disk", 7, 2, 2), (days - 20, "disk", 7, 2, 2), (days - 19, "disk", 7, 2, 2), (days - 19, "Ntfs", 140, 3, 2),
+                (days - 88, "disk", 51, 3, 3), (days - 88, "Ntfs", 140, 3, 3),
             })
                 HealthDb.InsertEvent(conn, new SystemEvent(At(day, 14), provider, id, level, disk, record++), zone);
 

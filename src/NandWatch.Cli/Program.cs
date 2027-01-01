@@ -105,7 +105,7 @@ public static class Program
                 Decodes the RST reader's report (default: the installed reader's, under
                 %ProgramData%\NAND Watch\rst): each drive's health log, field by field,
                 and whether the collector would use it. Compare it with HWiNFO64.
-            nandwatch demo-data <dir> [--days N]
+            nandwatch demo-data <dir> [--days N] [--healthy]
                 An invented history (default 180 days) for screenshots and trying things out.
                 Prints the two variables that point the app and the CLI at it.
 
